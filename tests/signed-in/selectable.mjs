@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const PORT = 3066;
 const site = `http://127.0.0.1:${PORT}`;
@@ -28,6 +29,12 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 /** Opens a bundled comic through its guide and confirms the guide reaches the reader. */
 async function openGalleryComic(tab, slug) {
+  await tab.getByTestId('comic-filter-toggle').click();
+  const languages = tab.getByTestId('comic-language-picker');
+  if (await languages.locator('option[value="*"]').count()) await languages.selectOption('*');
+  const comic = gallery.find((entry) => entry.slug === slug);
+  await languages.selectOption(comic.language);
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(comic.english);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();
@@ -105,9 +112,6 @@ try {
 
   // A Japanese gallery comic: the setting is off at first, so no selectable line exists.
   await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ja');
   await openGalleryComic(tab, 'free-lost-hat-ja');
   const jaGroup = tab.locator('[data-panel-id="free-lost-hat-ja_p2"]').getByRole('group', { name: 'Text 1' });
   await jaGroup.waitFor();
@@ -176,9 +180,6 @@ try {
   // Check the saved account setting before the next full page load.
   await waitForSavedAccountSettings(tab, users, { selectableText: true });
   await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-filter-toggle').click();
-  await tab.getByTestId('comic-language-picker').selectOption('*');
-  await tab.getByTestId('comic-language-picker').selectOption('ar');
   await openGalleryComic(tab, 'free-rainy-day-cat-ar');
   const arGroup = tab.locator('[data-panel-id="free-rainy-day-cat-ar_p1"]').getByRole('group', { name: 'Text 1' });
   await arGroup.waitFor();

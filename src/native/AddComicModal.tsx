@@ -22,11 +22,11 @@ import { type ImportItem, useImportQueue } from '../components/useImportQueue';
 import { COMIC_FILE_ACCEPT, importLibraryEntries } from '../utils/importQueue';
 import type { StoredComicIdentification } from '../utils/identification';
 import { importCoverPage, isUnprocessedImport } from '../utils/prepareComicImport';
-import { applyDuplicateChoice, saveDeviceImport } from './saveComicImport';
+import { applyDuplicateChoice, saveDeviceImport, validateImportPages } from './saveComicImport';
 
 interface AddComicModalProps {
   initialMethod: 'ai' | 'plain' | 'processed' | 'mokuro';
-  relink?: { title: string; chapterNumber: number };
+  relink?: { title: string; chapterNumber: number; volume?: number };
   profileId: string;
   profileUid: string | null;
   isSignedIn: boolean;
@@ -72,6 +72,7 @@ export function AddComicModal({
   const setPreferredEdition = useRef(onSetPreferredEdition);
   setPreferredEdition.current = onSetPreferredEdition;
   const justSaved = useRef<SeriesEntry[]>([]);
+  const confirmedPages = useRef(new WeakSet<File[]>());
   const committing = busy || queue.saving;
   const identifying = queue.loading || queue.items.some((item) => item.state === 'queued' || item.state === 'identifying');
   const noneLeft = remaining === 0 && !hasOwnKey && loadUnsavedConversions(profileId).length === 0;
@@ -159,6 +160,7 @@ export function AddComicModal({
     form.append('englishTitle', meta.title);
     form.append('originalAuthor', meta.author);
     form.append('chapterNumber', String(meta.chapterNumber));
+    if (meta.volume) form.append('volume', String(meta.volume));
     form.append('chapterTitle', `Chapter ${meta.chapterNumber}`);
     form.append('language', readerLanguage);
     for (const file of files) form.append('files', file, file.name);
@@ -204,7 +206,7 @@ export function AddComicModal({
       saved = await saveConvertedComic(profileId, meta, {
         ...read,
         // The reader may have changed the number since the pages were read
-        chapter_id: chapterIdFor(meta.chapterNumber),
+        chapter_id: chapterIdFor(meta.chapterNumber, meta.volume),
         chapter_number: meta.chapterNumber,
         title: name,
         title_kana: name,
@@ -234,6 +236,7 @@ export function AddComicModal({
       assertFirebaseAccount(profileUid, signal);
       if (item.sourceMissing && !item.ai) throw new Error(t('Choose the original files again to add this comic.'));
       if (item.ai && !approved.has(item.id)) throw new Error(t('Review the AI conversion cost before adding this comic.'));
+      validateImportPages(item, confirmedPages.current);
       const duplicate = item.ai && item.attempted?.includes('ai') ? { handled: false }
         : await applyDuplicateChoice(item, currentLibrary, {
             profileId, update: onUpdateIdentification, signal, onProgress: progress,

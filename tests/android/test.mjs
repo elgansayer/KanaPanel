@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { sampleComicZip } from '../../mobile/store/sample-comic.mjs';
-import { APP, SCREENS, startEmulator } from '../../mobile/store/emulator.mjs';
+import { APP, SCREENS, chooseComicLanguage, startEmulator } from '../../mobile/store/emulator.mjs';
 import gallery from '../../src/gallery.json' with { type: 'json' };
 
 const [api, apk = path.resolve(import.meta.dirname, '../../android/app/build/outputs/apk/debug/app-debug.apk')] = process.argv.slice(2);
@@ -34,8 +34,11 @@ async function readGalleryComic(slug) {
   const button = id('comic-' + slug).getByRole('button').first();
   await button.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, button);
-  // The store library opens the comic directly. Check the image belongs to this edition.
-  await id('open-chapters-btn').or(id('panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
+  const guideRead = id('gallery-guide-read');
+  await guideRead.waitFor();
+  await fits('the gallery reading guide at 200% text');
+  await phone.tap(page, guideRead);
+  await id('open-chapters-btn').waitFor();
   await page.waitForFunction(slug => [...document.images].some(image =>
     image.src.includes('/gallery/' + slug + '/panel_1.webp') && image.naturalWidth > 300), slug);
   await fits('the gallery reader at 200% text');
@@ -44,14 +47,6 @@ async function openAgain() {
   await phone.close();
   page = await phone.open();
   await id('open-chapters-btn').waitFor();
-}
-async function chooseComicLanguage(language) {
-  const picker = id('comic-language-picker');
-  const toggle = id('comic-filter-toggle');
-  await picker.or(toggle).filter({ visible: true }).first().waitFor();
-  if (!await picker.isVisible()) await toggle.click();
-  if (language === '*' && !await picker.locator('option[value="*"]').count()) return;
-  await picker.selectOption(language);
 }
 /** Nothing is wider than the screen, and no button's words are cut off. */
 async function fits(where) {
@@ -73,6 +68,7 @@ try {
   phone.shell('logcat -b crash -c');
   online(true);
   page = await phone.open();
+  await page.waitForLoadState();
   await page.getByRole('heading', { name: /No comics yet|Welcome|KanaPanel/ }).first().waitFor({ timeout: 30_000 });
   step('a new install opens with no comics');
   // Only in a build with a PostHog key
@@ -84,7 +80,9 @@ try {
 
   await nav('My comics').click();
   await page.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
-  await page.getByRole('dialog').getByLabel('Choose comic files').setInputFiles({
+  const upload = page.getByRole('dialog');
+  await upload.getByRole('button', { name: 'Choose comic files' }).waitFor();
+  await upload.locator('input[type="file"]').setInputFiles({
     name: 'broken.kanapanel.zip', mimeType: 'application/zip', buffer: Buffer.from('this is not a zip file'),
   });
   await page.getByRole('dialog').getByRole('alert').waitFor();
@@ -150,8 +148,7 @@ try {
   step('without internet, after a restart, the comic opens at the same panel and the word is still saved');
 
   await nav('My comics').click();
-  await chooseComicLanguage('*');
-  await chooseComicLanguage('th');
+  await chooseComicLanguage(page, 'th');
   const galleryCount = gallery.filter((comic) => comic.language === 'th').length;
   await page.getByRole('status').filter({ hasText: new RegExp(`^${galleryCount} comics found[.]$`) }).waitFor();
   await readGalleryComic('free-lost-hat-th');
@@ -176,7 +173,7 @@ try {
   await nav('My comics').click();
   // Thai is still selected. Show both comics and check their places independently.
   await id('comic-free-lost-hat-th').getByText('Continue reading · Panel 3').waitFor();
-  await chooseComicLanguage('*');
+  await chooseComicLanguage(page);
   await id('comic-rainy-day-cat').getByText('Continue reading · Panel 2').click();
   await counter('2/5');
   // The app opens the comic that was read last, and reading is going to another panel
@@ -231,8 +228,36 @@ try {
     await fits(`the first screen in ${language} at 200% text`);
     await nav(messages['My comics']).click();
     await fits(`My comics in ${language} at 200% text`);
-    await nav(messages['Add a comic']).click();
-    await page.getByText(messages['Add from a link'], { exact: true }).click();
+    const addComic = nav(messages['Add a comic']);
+    await addComic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    const button = await addComic.elementHandle();
+    await page.waitForFunction((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+    }, button);
+    await button.evaluate((el) => {
+      window.__addComicTouch = null;
+      el.addEventListener('pointerdown', ({ clientX, clientY }) => {
+        window.__addComicTouch = { clientX, clientY };
+      }, { once: true });
+    });
+    const tap = await phone.tap(page, addComic);
+    const uploadDialog = page.getByRole('dialog');
+    try {
+      await uploadDialog.waitFor();
+    } catch (error) {
+      const geometry = await button.evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return {
+          button: { x, y, width, height },
+          viewport: { width: innerWidth, height: innerHeight, ratio: devicePixelRatio },
+          pointer: window.__addComicTouch,
+        };
+      });
+      console.error('Localized Add comic touch:', { language, tap, ...geometry });
+      throw error;
+    }
+    await uploadDialog.getByText(messages['Add from a link'], { exact: true }).click();
     await page.locator('input[type=url]').waitFor();
     await fits(`adding a link in ${language} at 200% text`);
     await page.keyboard.press('Escape');

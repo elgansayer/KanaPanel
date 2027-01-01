@@ -8,12 +8,24 @@ import { DEVICE_PREFIX } from './devicePaths';
 import { forReplacementEdition } from '../utils/comicEditions';
 import { GUEST_PROFILE_ID } from '../utils/profileStorage';
 import type { PreparedComic } from '../utils/processedComic';
+import { groupUploadPages, hasPossibleDuplicateFiles, placeUploadedChapter, validVolume } from '../utils/uploadSuggestions';
 import { chapterIdFor, comicSlug, type ComicMeta } from './comicImport';
 import { findDeviceComics, IncompatibleReplacementLayout, savePlainComic, saveProcessedComic, replaceDeviceComic, savedDeviceImport, type SavedComic } from './comicStore';
 
 export function requireImportDetails(item: ImportItem): StoredComicIdentification {
   if (!item.details?.metadata.title?.trim()) throw new Error(t('Enter a title.'));
   return item.details;
+}
+
+export function validateImportPages(item: ImportItem, confirmed: WeakSet<File[]>) {
+  if (item.kind !== 'pages' || !isUnprocessedImport(item) || item.attempted?.includes('ai')) return;
+  if (item.ai && groupUploadPages(item.files, (file) => file.webkitRelativePath || file.name).hasMixedChapters) {
+    throw new Error(t('The selected pages may belong to different chapters. Choose pages for one chapter at a time when using AI.'));
+  }
+  if (hasPossibleDuplicateFiles(item.files) && !confirmed.has(item.files)) {
+    confirmed.add(item.files);
+    throw new Error(t('Some selected files may be duplicates. Submit again to keep them all.'));
+  }
 }
 
 type SavedReplacement =
@@ -53,7 +65,8 @@ export async function applyDuplicateChoice(
       if (library.some((entry) => entry.series_slug === item.uploadSlug)) throw new Error(t('This comic is no longer available.'));
 
       return withPreparedComicImport(item, details.metadata.title!, options, async (prepared) => {
-        const comic = renumberImportedComic(prepared, chapterNumber);
+        const volume = validVolume(details.metadata.volume);
+        const comic = renumberImportedComic(prepared, chapterNumber, volume);
         if (options.profileId !== GUEST_PROFILE_ID && existing.manifest_url.startsWith(DEVICE_PREFIX) &&
             comic.chapters.every((chapter) => chapter.panels.every((panel) => panel.dialogues.length === 0))) {
           try {
@@ -70,6 +83,7 @@ export async function applyDuplicateChoice(
           title: identification.metadata.title || existing.english_title,
           author: identification.metadata.author || '',
           chapterNumber,
+          volume,
           identification,
           sourceUrl: comic.sourceUrl,
           editionUploadToken: item.operationToken,
@@ -94,15 +108,13 @@ export function importBaseSlug(details: StoredComicIdentification, suppliedSlug?
   return comicSlug(suppliedSlug || [title, volume && `v${volume}`, chapter && chapter !== '1' && `ch${chapter}`].filter(Boolean).join(' '));
 }
 
-export function renumberImportedComic<C extends PreparedComic>(comic: C, chapterNumber: number): C {
-  if (comic.chapters.length !== 1 || comic.slug || chapterNumber === comic.chapters[0].chapter_number) return comic;
+export function renumberImportedComic<C extends PreparedComic>(comic: C, chapterNumber: number, volume?: number): C {
+  if (comic.chapters.length !== 1 || comic.slug) return comic;
   const chapter = comic.chapters[0];
-  const chapterId = chapterIdFor(chapterNumber);
+  const chapterId = chapterIdFor(chapterNumber, volume);
+  if (chapter.chapter_id === chapterId && chapter.chapter_number === chapterNumber) return comic;
   return { ...comic, chapters: [{
-    ...chapter,
-    chapter_id: chapterId,
-    chapter_number: chapterNumber,
-    title: t('Chapter {chapterNumber}', { chapterNumber }),
+    ...placeUploadedChapter(chapter, chapterNumber, volume),
     panels: chapter.panels.map((panel) => ({ ...panel, panel_id: panel.panel_id.replace(/^[^/]+?_p/, chapterId + '_p') })),
   }] };
 }
@@ -142,6 +154,7 @@ async function saveUnclaimedDeviceImport(
   const title = details.metadata.title!.trim().slice(0, 160);
   const author = details.metadata.author?.trim().slice(0, 160) ?? '';
   const chapterNumber = importChapterNumber(details);
+  const volume = validVolume(details.metadata.volume);
   const { manifests } = await findDeviceComics(profileId);
   const occupied = [...manifests.keys(), ...options.library.map((entry) => entry.series_slug)];
   const loosePages = item.kind === 'pages' && isUnprocessedImport(item);
@@ -153,6 +166,7 @@ async function saveUnclaimedDeviceImport(
       title,
       author,
       chapterNumber,
+      volume,
       sourceUrl: comic?.sourceUrl,
       identification: { ...details, metadata: { ...details.metadata, ...edition } },
     };
@@ -165,9 +179,11 @@ async function saveUnclaimedDeviceImport(
     if (occupied.includes(slug)) throw new Error(t('This comic is no longer available.'));
     return options.convert({ ...metadataFor(), slug, editionUploadToken: item.operationToken }, loosePages ? importPageFiles(item) : item.files);
   }
-  if (loosePages) return savePlainComic(profileId, metadataFor(), importPageFiles(item), signal, onProgress);
+  if (loosePages && groupUploadPages(item.files, (file) => file.webkitRelativePath || file.name).groups.length <= 1) {
+    return savePlainComic(profileId, metadataFor(), importPageFiles(item), signal, onProgress);
+  }
   return withPreparedComicImport(item, title, options, async (comic) => {
     signal?.throwIfAborted();
-    return saveProcessedComic(profileId, metadataFor(comic), renumberImportedComic(comic, chapterNumber), signal, onProgress);
+    return saveProcessedComic(profileId, metadataFor(comic), renumberImportedComic(comic, chapterNumber, volume), signal, onProgress);
   });
 }

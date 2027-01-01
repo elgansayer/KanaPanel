@@ -4,7 +4,7 @@ import type { ChapterData, SeriesEntry, SeriesManifest } from '../types/reader';
 import { readProcessedComicImage, type PreparedComic } from '../utils/processedComic';
 import { cleanIdentification, identifyExistingDuplicate, mergeImportedIdentification, validCoverDataUrl, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { assertFirebaseAccount, getFirebaseAuthHeaders } from '../firebase';
-import { GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
+import { getLastActiveProfileId, GUEST_PROFILE_ID, resolveApiUrl } from '../utils/profileStorage';
 import {
   buildPlainChapter,
   buildSeriesEntry,
@@ -23,6 +23,7 @@ import {
   findProfileComics,
   moveProfileComics,
   readManifest,
+  recoverProfileImports,
   writeManifest,
   type ComicFiles,
   type FoundComics,
@@ -31,6 +32,7 @@ import { t } from '../i18n/messages';
 import { replacementImages, withReplacementImages } from './comicReplacement';
 import { changeEditionPreference } from '../utils/comicEditions';
 import { sendImportUpload } from '../utils/importUploadClient';
+import { importStagePrefix, markImportCommitted, recoverImportStage, registerActiveImport, writeImportJournal } from './importJournal';
 
 const ROOT = 'comics';
 
@@ -38,11 +40,18 @@ export interface SavedComic {
   series: SeriesEntry;
   manifest: SeriesManifest;
   chapter: ChapterData;
+  addedChapterIds?: string[];
+  replaceAccountChapters?: boolean;
 }
 
 export async function initComicStore(): Promise<void> {
   const { uri } = await Filesystem.getUri({ directory: Directory.Data, path: ROOT });
   setDeviceBase(Capacitor.convertFileSrc(uri));
+  const profile = getLastActiveProfileId(window.localStorage);
+  await inTurn(async () => {
+    await recoverProfileImports(disk, profile);
+    if (profile !== GUEST_PROFILE_ID) await recoverProfileImports(disk, GUEST_PROFILE_ID);
+  }).catch(() => {});
 }
 
 function toBase64(blob: Blob): Promise<string> {
@@ -152,14 +161,10 @@ export async function saveChapterWith(
   return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter };
 }
 
-async function saveChapter(profileId: string, meta: ComicMeta, chapter: ChapterData): Promise<SavedComic> {
+async function withSavedCover(profileId: string, meta: ComicMeta): Promise<ComicMeta> {
   const { coverDataUrl, ...details } = meta.identification ?? {};
   const coverImageUrl = await storeCover(profileId, meta.slug, coverDataUrl).catch(() => undefined);
-  return saveChapterWith(disk, profileId, {
-    ...meta,
-    identification: cleanIdentification(details),
-    coverImageUrl: coverImageUrl ?? meta.coverImageUrl,
-  }, chapter);
+  return { ...meta, identification: cleanIdentification(details), coverImageUrl: coverImageUrl ?? meta.coverImageUrl };
 }
 
 async function storeCover(profileId: string, slug: string, dataUrl: string | undefined): Promise<string | undefined> {
@@ -233,6 +238,86 @@ function extensionForImage(path: string, image: Blob): string {
     : image.type === 'image/jpeg' ? 'jpg' : extensionOf(path);
 }
 
+interface ChapterImport {
+  chapterId: string;
+  prepare: (writePage: (name: string, image: Blob) => Promise<string>) => Promise<ChapterData>;
+}
+
+/** Prepare every chapter before touching existing pages, then publish the manifest last. */
+export async function saveImportedChaptersWith(
+  files: ComicFiles,
+  writeImage: (folder: string, name: string, image: Blob) => Promise<unknown>,
+  profileId: string,
+  meta: ComicMeta,
+  imports: readonly ChapterImport[],
+  signal?: AbortSignal,
+): Promise<SavedComic> {
+  if (!imports.length) throw new Error(t('No comic chapters were found.'));
+  const folder = comicFolder(profileId, meta.slug);
+  const stage = folder + '/' + importStagePrefix + crypto.randomUUID();
+  const chapters: ChapterData[] = [];
+  let manifest = await readManifest(files, folder);
+  const manifestPath = folder + '/manifest.json';
+  const backupManifest = stage + '/previous-manifest.json';
+  const release = registerActiveImport(files, stage);
+  try {
+    const destinations = new Set<string>();
+    for (const [index, entry] of imports.entries()) {
+      signal?.throwIfAborted();
+      const destination = `${folder}/${safeSegment(entry.chapterId)}`;
+      if (destinations.has(destination)) throw new Error(t('The comic could not be added.'));
+      destinations.add(destination);
+      const pending = `${stage}/incoming-${index}`;
+      const chapter = await entry.prepare(async (name, image) => {
+        signal?.throwIfAborted();
+        await writeImage(pending, name, image);
+        return `${DEVICE_PREFIX}${destination}/${name}`;
+      });
+      await files.write(`${pending}/data.json`, JSON.stringify(chapter));
+      if (manifest?.cover_image_url?.startsWith(`${DEVICE_PREFIX}${destination}/`)) {
+        manifest = { ...manifest, cover_image_url: chapter.panels[0]?.image_url };
+      }
+      manifest = mergeChapterIntoManifest(manifest, meta, chapter, `${DEVICE_PREFIX}${destination}/data.json`);
+      chapters.push(chapter);
+    }
+    if (!manifest) throw new Error(t('The comic could not be added.'));
+    const stagedManifest = `${stage}/manifest.json`;
+    await files.write(stagedManifest, JSON.stringify(manifest));
+    const hadManifest = await files.exists(manifestPath);
+    if (hadManifest) await files.write(backupManifest, await files.read(manifestPath));
+    const swaps = await Promise.all([...destinations].map(async (destination) => ({
+      id: destination.slice(folder.length + 1),
+      hadOriginal: await files.exists(destination),
+    })));
+    signal?.throwIfAborted();
+    await writeImportJournal(files, stage, { hadManifest, chapters: swaps });
+    for (const [index, { id, hadOriginal }] of swaps.entries()) {
+      const destination = folder + '/' + id;
+      if (hadOriginal) await files.move(destination, stage + '/previous-' + index);
+      await files.move(stage + '/incoming-' + index, destination);
+    }
+    await files.move(stagedManifest, manifestPath);
+    await markImportCommitted(files, stage);
+    await recoverImportStage(files, folder, stage).catch(() => {});
+    return {
+      series: buildSeriesEntry(profileId, meta, manifest),
+      manifest,
+      chapter: chapters[0],
+      addedChapterIds: chapters.map((chapter) => chapter.chapter_id),
+    };
+  } catch (error) {
+    try {
+      await recoverImportStage(files, folder, stage);
+    } catch (restoreError) {
+      // A restart will retry recovery. Keep the journal and any original files until then.
+      console.error('Could not restore an interrupted comic replacement:', restoreError);
+    }
+    throw error;
+  } finally {
+    release();
+  }
+}
+
 /** Saves picked page images as they are under staged paths. Nothing leaves the device. */
 export function savePlainComic(
   profileId: string,
@@ -264,21 +349,27 @@ export function saveConvertedComic(
   account?: { uid: string; signal?: AbortSignal },
 ): Promise<SavedComic> {
   return inTurn(async () => {
-    const folder = `${comicFolder(profileId, meta.slug)}/${safeSegment(converted.chapter_id)}`;
-    const saved = new Map<string, string>();
-    const remote = [...new Set(converted.panels.map((p) => p.image_url))];
-    for (const [i, url] of remote.entries()) {
-      const headers = await getFirebaseAuthHeaders(account?.uid, account?.signal);
-      if (account) assertFirebaseAccount(account.uid, account.signal);
-      const res = await fetch(resolveApiUrl(url), { headers, signal: account?.signal });
-      if (account) assertFirebaseAccount(account.uid, account.signal);
-      if (res.status === 404) throw new PagesGoneError();
-      if (!res.ok) throw new Error(t('Could not download page {pageNumber} ({status}).', { pageNumber: i + 1, status: res.status }));
-      const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
-      saved.set(url, await saveImage(folder, name, await res.blob()));
-    }
-    if (account) assertFirebaseAccount(account.uid, account.signal);
-    return saveChapter(profileId, meta, rewritePanelImages(converted, saved));
+    const savedMeta = await withSavedCover(profileId, meta);
+    const signal = account?.signal;
+    return saveImportedChaptersWith(disk, localImportImageWriter(signal), profileId, savedMeta, [{
+      chapterId: converted.chapter_id,
+      async prepare(writePage) {
+        const saved = new Map<string, string>();
+        const remote = [...new Set(converted.panels.map((panel) => panel.image_url))];
+        for (const [i, url] of remote.entries()) {
+          const headers = await getFirebaseAuthHeaders(account?.uid, signal);
+          if (account) assertFirebaseAccount(account.uid, signal);
+          const response = await fetch(resolveApiUrl(url), { headers, signal });
+          if (account) assertFirebaseAccount(account.uid, signal);
+          if (response.status === 404) throw new PagesGoneError();
+          if (!response.ok) throw new Error(t('Could not download page {pageNumber} ({status}).', { pageNumber: i + 1, status: response.status }));
+          const name = `page_${String(i + 1).padStart(3, '0')}.${extensionOf(url)}`;
+          saved.set(url, await writePage(name, await response.blob()));
+        }
+        if (account) assertFirebaseAccount(account.uid, signal);
+        return rewritePanelImages(converted, saved);
+      },
+    }], signal);
   });
 }
 
@@ -310,14 +401,12 @@ export function saveProcessedComic(
   progress?: (done: number, total: number) => void,
 ): Promise<SavedComic> {
   return inTurn(async () => {
-    const coverImageUrl = await storeCover(profileId, meta.slug, meta.identification?.coverDataUrl).catch(() => undefined);
-    const { coverDataUrl: _cover, ...details } = meta.identification ?? {};
-    const savedMeta = { ...meta, identification: cleanIdentification(details), coverImageUrl };
+    const savedMeta = await withSavedCover(profileId, meta);
     return saveProcessedComicWith(disk, localImportImageWriter(signal), profileId, savedMeta, comic, signal, progress);
   });
 }
 
-/** Writes chapters under versioned paths and publishes one manifest after the entire import succeeds. */
+/** Reads and writes one page at a time, and publishes the comic after the whole import succeeds. */
 export async function saveProcessedComicWith(
   files: ComicFiles,
   writeImage: typeof saveImage,
@@ -327,44 +416,23 @@ export async function saveProcessedComicWith(
   signal?: AbortSignal,
   progress?: (done: number, total: number) => void,
 ): Promise<SavedComic> {
-  const root = comicFolder(profileId, meta.slug);
-  const staged = `${root}/import-${crypto.randomUUID()}`;
-  let manifest = await readManifest(files, root);
-  let first: ChapterData | undefined;
   const total = comic.chapters.reduce((count, chapter) => count + new Set(chapter.panels.map((panel) => panel.image_url)).size, 0);
   let completed = 0;
-  try {
-    for (const chapter of comic.chapters) {
-      signal?.throwIfAborted();
-      const folder = `${staged}/${safeSegment(chapter.chapter_id)}`;
+  return saveImportedChaptersWith(files, writeImage, profileId, meta, comic.chapters.map((chapter) => ({
+    chapterId: chapter.chapter_id,
+    async prepare(writePage) {
       const saved = new Map<string, string>();
-      for (const path of new Set(chapter.panels.map((page) => page.image_url))) {
-        signal?.throwIfAborted();
+      for (const path of new Set(chapter.panels.map((panel) => panel.image_url))) {
         const image = await readProcessedComicImage(comic, path, signal);
         if (!image) throw new Error('A page image is missing.');
         const name = `page_${String(saved.size + 1).padStart(3, '0')}.${extensionForImage(path, image)}`;
-        saved.set(path, await writeImage(folder, name, image));
+        saved.set(path, await writePage(name, image));
         completed++;
         if (completed === total || completed % 8 === 0) progress?.(completed, total);
       }
-      const updated = rewritePanelImages(chapter, saved);
-      const data = `${folder}/data.json`;
-      await files.write(data, JSON.stringify(updated));
-      manifest = mergeChapterIntoManifest(manifest, meta, updated, DEVICE_PREFIX + data);
-      first ??= updated;
-    }
-    if (!manifest || !first) throw new Error('No comic chapters were found.');
-    signal?.throwIfAborted();
-    await writeManifest(files, root, manifest);
-    return { series: buildSeriesEntry(profileId, meta, manifest), manifest, chapter: first };
-  } catch (error) {
-    // An interrupted manifest move may still be recoverable. Keep staged files if a readable manifest links to them.
-    const current = await readManifest(files, root).catch(() => undefined);
-    if (current !== undefined && !current?.chapters.some((chapter) => chapter.data_url.startsWith(`${DEVICE_PREFIX}${staged}/`)) && await files.exists(staged)) {
-      await files.removeFolder(staged).catch(() => undefined);
-    }
-    throw error;
-  }
+      return rewritePanelImages(chapter, saved);
+    },
+  })), signal);
 }
 
 /** A backed-up comic carries a small copy of a locally chosen cover. */
@@ -611,12 +679,15 @@ export async function uploadDeviceComic(uid: string, comic: SavedComic, signal?:
     form.set('englishTitle', series.english_title);
     form.set('originalAuthor', series.original_author ?? '');
     form.set('startUrl', series.start_url);
+    form.set('replaceChapters', String(Boolean(comic.replaceAccountChapters)));
 
     const append = (path: string, blob: Blob) => {
       paths.push(path);
       form.append('files', blob, path.slice(path.lastIndexOf('/') + 1));
     };
+    const chapterIds = comic.addedChapterIds && new Set(comic.addedChapterIds);
     for (const summary of manifest.chapters) {
+      if (chapterIds && !chapterIds.has(summary.chapter_id)) continue;
       assertFirebaseAccount(uid, signal);
       const url = summary.data_url;
       if (!url?.startsWith(DEVICE_PREFIX)) throw new Error(t('Upload failed.'));

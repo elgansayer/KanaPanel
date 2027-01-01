@@ -4,6 +4,8 @@ import { mainLanguage } from '../utils/comicLine';
 import { UNKNOWN_LANGUAGE } from '../utils/languages';
 import { cleanIdentification, mergeImportedIdentification, withIdentification, type StoredComicIdentification } from '../utils/libraryIdentification';
 import { ALLOWED_RAW_IMAGE_EXTS, naturalCompareFilenames } from '../utils/pdfUploadHelper';
+import { uploadChapterId } from '../utils/uploadSuggestions';
+import { compareChapters } from '../utils/ordering';
 import { DEVICE_PREFIX } from './devicePaths';
 
 export interface ComicMeta {
@@ -11,6 +13,7 @@ export interface ComicMeta {
   title: string;
   author: string;
   chapterNumber: number;
+  volume?: number;
   /** Where a processed comic came from. */
   sourceUrl?: string;
   identification?: StoredComicIdentification;
@@ -71,9 +74,7 @@ export function comicFolder(profileId: string, slug: string): string {
   return `${safeSegment(profileId)}/${safeSegment(slug)}`;
 }
 
-export function chapterIdFor(chapterNumber: number): string {
-  return `chapter_${String(chapterNumber).padStart(4, '0')}`;
-}
+export const chapterIdFor = uploadChapterId;
 
 /** Page order for picked images: `page_2.png` before `page_10.png`. */
 export function sortPages<T extends { name: string }>(files: T[]): T[] {
@@ -82,7 +83,7 @@ export function sortPages<T extends { name: string }>(files: T[]): T[] {
 
 /** A chapter that simply shows the picked pages, with no text recognition. */
 export function buildPlainChapter(meta: ComicMeta, pageUrls: string[]): ChapterData {
-  const chapterId = chapterIdFor(meta.chapterNumber);
+  const chapterId = chapterIdFor(meta.chapterNumber, meta.volume);
   return {
     chapter_id: chapterId,
     chapter_number: meta.chapterNumber,
@@ -118,7 +119,7 @@ export function mergeChapterIntoManifest(
   const chapters = [
     ...(previous?.chapters ?? []).filter((c) => c.chapter_id !== summary.chapter_id),
     summary,
-  ].sort((a, b) => a.chapter_number - b.chapter_number);
+  ].sort(compareChapters);
   const identification = mergeImportedIdentification(previous?.identification, meta.identification);
   return {
     series_slug: meta.slug,

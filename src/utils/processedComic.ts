@@ -5,6 +5,7 @@ import { sanitizeAttributionUrl } from './pdfUploadHelper';
 import { t } from '../i18n/messages';
 import { naturalCompareFilenames } from './pdfUploadHelper';
 import { mokuroToProcessedComic } from './mokuro';
+import { groupUploadPages, uploadChapterId } from './uploadSuggestions';
 
 /**
  * Version of the processed comic format written by `pipeline/process.py`, stored as `format_version`
@@ -97,15 +98,24 @@ export function readCbzComic<Image extends ComicImageSource>(entries: ComicFileE
     .sort((a, b) => naturalCompareFilenames(a.path, b.path));
   if (!pages.length) throw new Error('This CBZ has no page images.');
   const images = new Map<string, Image>();
-  const panels = pages.map((entry, index) => {
-    const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
-    const imagePath = `chapter_0001/${String(index + 1).padStart(4, '0')}_${name}`;
-    images.set(imagePath, entry.bytes);
-    return { panel_id: `chapter_0001_p${String(index + 1).padStart(3, '0')}`, page_number: index + 1,
-      image_url: imagePath, dialogues: [] };
+  const grouping = groupUploadPages(pages, (entry) => entry.path);
+  const groups = grouping.groups.length > 1 ? grouping.groups : [{ chapter: 1, volume: undefined, items: pages }];
+  const chapters = groups.map((group) => {
+    const chapterId = uploadChapterId(group.chapter, group.volume);
+    const panels = group.items.map((entry, index) => {
+      const name = entry.path.split('/').pop() ?? `page_${index + 1}.jpg`;
+      const imagePath = `${chapterId}/${String(index + 1).padStart(4, '0')}_${name}`;
+      images.set(imagePath, entry.bytes);
+      return {
+        panel_id: `${chapterId}_p${String(index + 1).padStart(3, '0')}`,
+        page_number: index + 1,
+        image_url: imagePath,
+        dialogues: [],
+      };
+    });
+    return { chapter_id: chapterId, chapter_number: group.chapter, title: `Chapter ${group.chapter}`, panels };
   });
-  return { slug: '', title, author: '', sourceUrl: '',
-    chapters: [{ chapter_id: 'chapter_0001', chapter_number: 1, title: 'Chapter 1', panels }], images };
+  return { slug: '', title, author: '', sourceUrl: '', chapters, images };
 }
 
 /** Opens a ZIP of images or images plus a .mokuro annotation file. */

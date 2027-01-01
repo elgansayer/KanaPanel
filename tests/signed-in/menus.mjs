@@ -6,8 +6,9 @@ import fs from 'node:fs';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
 import { waitForSavedAccountSettings } from './accountSettings.mjs';
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3062;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
 const users = `http://127.0.0.1:8085/v1/projects/${projectId}/databases/${firestoreDatabaseId}/documents/users`;
@@ -414,11 +415,7 @@ async function changeLanguage(tab, inWindow, language) {
 }
 
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 60, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
+  await startedTestServer(site, PORT, server, () => serverLog);
   const waiting = [...languages];
   await Promise.all([
     changeLetters(),
@@ -431,9 +428,14 @@ try {
   step('no English is left, and everything fits with 200% text');
 } catch (err) {
   console.error([...new Set(problems)].join('\n'));
+  console.error(serverLog.slice(-2500));
   for (const tab of browser.contexts().flatMap((c) => c.pages())) console.error(tab.url(), (await tab.locator('body').innerText()).slice(0, 400));
   throw err;
 } finally {
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }

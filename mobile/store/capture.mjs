@@ -149,6 +149,7 @@ async function pictures(size) {
   const comic = id(page, 'comic-free-lost-hat-th').getByRole('button').first();
   await comic.evaluate((button) => button.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await phone.tap(page, comic);
+  await phone.tap(page, id(page, 'gallery-guide-read'));
   await id(page, 'open-chapters-btn').or(id(page, 'panel-lab-swipe-stage')).filter({ visible: true }).first().waitFor();
   // The reader replaces the previous comic's controls when the new pages arrive.
   await page.waitForFunction(() => [...document.images].some(

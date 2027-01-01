@@ -5,8 +5,10 @@ import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { chromium } from 'playwright-core';
 import { enlargeText, fits } from './largeText.mjs';
+import gallery from '../../src/gallery.json' with { type: 'json' };
+import { ephemeralTestPort, startedTestServer } from './serverPort.mjs';
 
-const PORT = 3063;
+const PORT = await ephemeralTestPort();
 const site = `http://127.0.0.1:${PORT}`;
 const step = (text) => console.log(`ok - ${text}`);
 
@@ -75,11 +77,13 @@ const readFreeComic = async (tab) => {
   const picker = tab.getByTestId('comic-language-picker');
   await picker.waitFor({ state: 'attached' });
   if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
-  await picker.selectOption('*');
+  if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
-  // Search also includes the current comic, which otherwise moves to Continue reading.
-  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat?');
-  await tab.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
+  const slug = 'free-lost-hat-ja';
+  // Search includes the current comic even if it moved to Continue reading.
+  await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+    .fill(gallery.find((comic) => comic.slug === slug).english);
+  await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
 };
@@ -248,12 +252,8 @@ async function reports() {
 
 let failed = false;
 try {
-  for (let i = 0; ; i += 1) {
-    if (await fetch(`${site}/api/health`).then((r) => r.ok, () => false)) break;
-    assert.ok(i < 120, `the server did not start:\n${serverLog}`);
-    await new Promise((r) => setTimeout(r, 500));
-  }
-  // A background tab can delay the telemetry timer or flush its queue when another case opens a page.
+  await startedTestServer(site, PORT, server, () => serverLog);
+  // Background tabs can delay the telemetry timer or flush another scenario's queue.
   for (const scenario of [saysNo, saysYes, changesMind, reports]) {
     try {
       await scenario();
@@ -268,7 +268,18 @@ try {
   console.error(err);
   failed = true;
 } finally {
+  if (failed) {
+    console.error(serverLog.slice(-2500));
+    for (const tab of browser.contexts().flatMap((context) => context.pages())) {
+      const screen = await tab.locator('body').innerText({ timeout: 5_000 }).catch(() => '');
+      console.error(tab.url(), screen.slice(0, 400));
+    }
+  }
   await browser.close();
-  process.kill(-server.pid);
+  try {
+    process.kill(-server.pid);
+  } catch (error) {
+    if (error.code !== 'ESRCH') throw error;
+  }
 }
 if (failed) process.exit(1);

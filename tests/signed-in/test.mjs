@@ -186,7 +186,7 @@ async function pressStart(tab) {
 const focused = (tab) => tab.evaluate(() => document.activeElement?.getAttribute('data-testid') ?? document.activeElement?.getAttribute('aria-label'));
 async function until(check, what) {
   for (let i = 0; i < 100; i++) {
-    if (check()) return;
+    if (await check()) return;
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   assert.fail(what);
@@ -336,7 +336,8 @@ try {
   await shot(phone, 'cut-by-itself');
   step('pages are cut into panels as soon as the chapter opens');
   await phone.getByTestId('split-chapter-panels-btn').click();
-  await phone.getByText('Pages read: 0 of 2').waitFor();
+  await phone.getByTestId('conversion-progress').getByRole('progressbar', { name: 'Pages read' })
+    .and(phone.locator('[aria-valuemax="2"][aria-valuenow="0"]')).waitFor();
   await shot(phone, 'progress');
   await counter(phone, '1 / 8');
   await phone.getByTestId('action-notice-banner').getByText('Panels are ready').waitFor();
@@ -883,6 +884,12 @@ try {
     }
   };
   await waitForSyncedPanel(8);
+  const onlinePosition = await readCloudPlace();
+  await counter(phone, '7 / 8');
+  await phone.getByTestId('panel-lab-prev-btn').click();
+  await counter(phone, '6 / 8');
+  await phone.waitForTimeout(4500);
+  assert.deepEqual(await readCloudPlace(), onlinePosition, 'a stale second device cannot replace the synced position');
   await phone.reload();
   await counter(phone, '8 / 8');
   for (const number of [7, 6]) {
@@ -964,19 +971,19 @@ try {
   await phone.getByTestId('auto-bookmark-btn').click();
   await counter(phone, '7 / 8');
   await phone.getByTestId('reader-mode-switch').click();
-  const page = phone.locator('[data-page-slide] img').first();
-  await page.scrollIntoViewIfNeeded();
+  const pageImage = phone.locator('[data-page-slide] img').first();
+  await pageImage.scrollIntoViewIfNeeded();
   await phone.waitForTimeout(500);
-  const narrow = await page.boundingBox();
+  const narrow = await pageImage.boundingBox();
   await pinch(phone, { x: 195, y: narrow.y + narrow.height / 2 }, 60, 150);
-  const wide = await page.boundingBox();
+  const wide = await pageImage.boundingBox();
   assert.ok(Math.abs(wide.width / narrow.width - 2.5) < 0.15, `pages grow with two fingers, not ${wide.width / narrow.width}`);
   assert.ok(Math.abs(wide.y + wide.height / 2 - (narrow.y + narrow.height / 2)) < 30, 'and stay under them');
   assert.equal(await phone.getByRole('dialog').count(), 0, 'a pinch does not open the page');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390, 'only the page slides sideways');
   await shot(phone, 'scroll-pinched');
   await pinch(phone, { x: 195, y: 400 }, 250, 40);
-  assert.equal(Math.round((await page.boundingBox()).width), Math.round(narrow.width));
+  assert.equal(Math.round((await pageImage.boundingBox()).width), Math.round(narrow.width));
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
@@ -1500,7 +1507,12 @@ try {
   const arGalleryCount = gallery.filter((comic) => comic.language === 'ar').length;
   await phone.getByRole('status').filter({ hasText: new RegExp(`^${arGalleryCount} comics found[.]$`) }).waitFor();
   await fitsPage('free-comics');
-  await phone.getByTestId('gallery-card-free-lost-hat-ar').getByRole('button').first().click();
+  const arabicHat = phone.getByTestId('gallery-card-free-lost-hat-ar');
+  if (!(await arabicHat.count())) {
+    await phone.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-ar').english);
+  }
+  await arabicHat.getByRole('button').first().click();
   await phone.getByTestId('gallery-guide-read').click();
   await counter(phone, '1 / 5');
   await phone.getByTestId('panel-bubble-hotspot-1-1').tap();
@@ -1540,15 +1552,25 @@ try {
   await guest.getByTestId('add-comic').waitFor();
   await fits(guest, 'app-add-comic');
   const guestUpload = guest.getByTestId('add-comic');
-  await guestUpload.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
   const showPages = guestUpload.getByRole('radio', { name: /^Show the pages/ });
-  await showPages.and(guest.locator(':checked')).waitFor();
-  assert.equal(await showPages.isChecked(), true);
   const guestAi = guestUpload.getByRole('radio', { name: /^Read with AI/ });
-  await guestAi.click();
-  await guestAi.and(guest.locator(':checked')).waitFor();
-  await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
-  assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+  const pdf = fs.readFileSync('examples/rainy-day-cat.pdf');
+  for (const name of ['comic.pdf', 'another-comic.pdf']) {
+    await guestUpload.getByLabel('Choose comic files').setInputFiles({ name, mimeType: 'application/pdf', buffer: pdf });
+    await showPages.and(guest.locator(':checked')).waitFor();
+    assert.equal(await showPages.isChecked(), true, 'each PDF defaults to offline import');
+    await guestAi.click();
+    await guestAi.and(guest.locator(':checked')).waitFor();
+    await guestUpload.getByRole('button', { name: 'Sign in with Google', exact: true }).waitFor();
+    assert.equal(await guest.getByRole('alert').count(), 0, 'a PDF is not an error');
+    assert.equal(await guestUpload.locator('button[type=submit], [data-testid="upload-submit-btn"]:enabled').count(), 0,
+      'a guest cannot start AI conversion');
+    if (name === 'comic.pdf') {
+      await guest.keyboard.press('Escape');
+      await guestUpload.waitFor({ state: 'detached' });
+      await guest.getByTestId('empty-add-comic').tap();
+    }
+  }
   await fits(guest, 'app-add-pdf');
   await showPages.click();
   await guestUpload.getByText('Edit details', { exact: true }).click();
@@ -1560,6 +1582,9 @@ try {
     name: 'page.webp', mimeType: 'image/webp', buffer: fs.readFileSync('public/gallery/free-cat-clock-en/panel_1.webp'),
   });
   await showPages.and(guest.locator(':checked')).waitFor();
+  assert.equal(await showPages.isChecked(), true, 'switching to an image restores offline import');
+  await showPages.click();
+  assert.equal(await showPages.isChecked(), true);
   await guestUpload.getByText('Edit details', { exact: true }).click();
   await guestUpload.getByRole('textbox', { name: 'Title' }).scrollIntoViewIfNeeded();
   await fits(guest, 'app-add-fields');
@@ -1599,7 +1624,12 @@ try {
   await guest.getByTestId('comic-filter-toggle').click();
   await banglaPill.waitFor();
   await fits(guest, 'app-free-comics');
-  await guest.getByTestId('comic-free-lost-hat-bn').getByRole('button').first().click();
+  if (!(await banglaComic.count())) {
+    await guest.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
+      .fill(gallery.find((comic) => comic.slug === 'free-lost-hat-bn').english);
+  }
+  await banglaComic.getByRole('button').first().click();
+  await guest.getByTestId('gallery-guide-read').click();
   await guest.waitForFunction(() => [...document.images].some(image =>
     image.src.includes('/gallery/free-lost-hat-bn/panel_1.webp') && image.naturalWidth > 300));
   const bangla = guest.getByTestId('dialogue-text').first();
