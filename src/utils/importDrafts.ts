@@ -13,6 +13,8 @@ export interface ImportDraft {
   folder?: string;
   kind: ImportKind;
   uploadSlug: string;
+  declaredSlug?: string;
+  appendToExisting?: boolean;
   operationToken: string;
   state: 'queued' | 'identifying' | 'ready' | 'saving' | 'saved' | 'skipped' | 'failed';
   selected: boolean;

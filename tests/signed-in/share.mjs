@@ -261,8 +261,11 @@ try {
   await restored.getByText('No comics found.', { exact: true }).waitFor();
   step('renaming a saved custom tag updates membership in a smart collection');
   await stale.getByTestId('upload-submit-btn').click();
-  await stale.getByText(/You already have this comic/).waitFor();
-  await stale.getByTestId('upload-submit-btn').click();
+  const appendReview = stale.getByTestId('import-append-review');
+  await appendReview.getByText(sharedTitle + ' edited', { exact: true }).waitFor();
+  await appendReview.getByText('Chapter 2', { exact: true }).waitFor();
+  assert.equal(await shareBox(stale).isChecked(), false, 'appending never shares a chapter with the community');
+  await stale.getByRole('button', { name: 'Add as chapter 2', exact: true }).click();
   await stale.getByTestId('upload-submit-btn').waitFor({ state: 'detached' });
 
   await comics(other);
@@ -278,6 +281,7 @@ try {
   const publicComic = await fetch(`${documents}/communitySeries/${sharedId}`, { headers: { authorization: otherAuth.authorization } });
   assert.equal(publicComic.status, 200);
   const { fields } = await publicComic.json();
+  assert.equal(fields.chapterCount.integerValue, '1', 'private append leaves the public chapter count unchanged');
   for (const key of ['customTags', 'tagCorrections', 'languageTags', 'removedLanguageTags', 'tagSuggestions', 'tagConfidence']) {
     assert.equal(Object.hasOwn(fields, key), false, `the public document omits ${key}`);
   }
@@ -295,6 +299,49 @@ try {
   const forbidden = await fetch(privateComicUrl, { headers: { authorization: otherAuth.authorization } });
   assert.equal(forbidden.status, 403, 'another reader cannot download the private metadata');
   step('the owner edits private and shared comics, and other readers can filter only the shared submission');
+
+  const ownHeaders = { authorization: writerAuth.authorization };
+  const chapterPath = 'users/' + writerAuth.uid + '/series/shared-cat';
+  const summaryPath = chapterPath + '/chapters/chapter_0002';
+  const panelsPath = chapterPath + '/chapterPanels/chapter_0002';
+  const readOwnDoc = async (documentPath) => {
+    const response = await fetch(`${documents}/${documentPath}`, { headers: ownHeaders });
+    assert.equal(response.status, 200);
+    return (await response.json()).fields;
+  };
+  const chapter = await readOwnDoc(summaryPath);
+  const originalChapter = await (await fetch(site + chapter.dataUrl.stringValue, { headers: ownHeaders })).json();
+  const { panels: storedPanels } = await readOwnDoc(panelsPath);
+  const editedTitle = 'A reader edited this chapter';
+  const editedPanel = 'a-reader-edited-this-panel';
+  const updateField = (documentPath, field, value) => ({
+    update: { name: `${database}/documents/${documentPath}`, fields: { [field]: value } },
+    updateMask: { fieldPaths: [field] },
+    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
+  });
+  storedPanels.arrayValue.values[0].mapValue.fields.panel_id = { stringValue: editedPanel };
+  const edits = await fetch(`${documents}:commit`, {
+    method: 'POST',
+    headers: { ...ownHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: [
+      updateField(summaryPath, 'title', { stringValue: editedTitle }),
+      updateField(panelsPath, 'panels', storedPanels),
+    ] }),
+  });
+  assert.equal(edits.status, 200, await edits.text());
+  await writer.evaluate(async ({ original, dataUrl }) => {
+    const { auth } = await import('/src/firebase.ts');
+    const { loadOwnComicDetails, publishUserSeriesAndChaptersAtomic } = await import('/src/services/firestoreService.ts');
+    const uid = auth.currentUser.uid;
+    const slug = 'shared-cat';
+    const series = await loadOwnComicDetails(uid, slug);
+    await publishUserSeriesAndChaptersAtomic(uid, series, [{
+      ...original, panel_count: original.panels.length, data_url: dataUrl, fullPanels: original.panels,
+    }], undefined, true, undefined, undefined, true);
+  }, { original: originalChapter, dataUrl: chapter.dataUrl.stringValue });
+  assert.equal((await readOwnDoc(summaryPath)).title.stringValue, editedTitle);
+  assert.equal((await readOwnDoc(panelsPath)).panels.arrayValue.values[0].mapValue.fields.panel_id.stringValue, editedPanel);
+  step('replaying an append preserves subsequent edits to its chapter title and panels');
 
   const cover = `data:image/webp;base64,${(await sharp({ create: {
     width: 30, height: 40, channels: 3, background: '#abc',

@@ -1,28 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../i18n/messages';
-import { identifyComic, type LibraryIdentificationEntry, type StoredComicIdentification } from '../utils/identification';
+import { identifyComic, type LibraryIdentificationEntry } from '../utils/identification';
 import { openComicZip } from '../utils/identificationZip';
+import { declaredImportSlug } from '../utils/prepareComicImport';
 import { createImportDraftStore, type ImportDraft } from '../utils/importDrafts';
 import type { UploadReceiptKind } from '../utils/uploadReceipt';
-import { splitComicSelection, type DuplicateDecision, type ImportSource } from '../utils/importQueue';
+import { splitComicSelection, type ImportSource } from '../utils/importQueue';
 
-type ImportState = 'queued' | 'identifying' | 'ready' | 'saving' | 'saved' | 'skipped' | 'failed';
-export interface ImportItem extends ImportSource {
-  id: number;
-  uploadSlug: string;
-  operationToken: string;
-  state: ImportState;
-  selected: boolean;
-  details?: StoredComicIdentification;
-  suggested?: StoredComicIdentification;
-  ai: boolean;
-  attempted?: UploadReceiptKind[];
+export interface ImportItem extends ImportSource, ImportDraft {
   restored?: boolean;
   sourceMissing?: boolean;
-  duplicate?: DuplicateDecision;
-  error?: string;
   progress?: { done: number; total: number };
-  chapterCount?: number;
   undo?: () => Promise<void>;
   resultNote?: string;
 }
@@ -31,7 +19,7 @@ type SaveItem = (item: ImportItem, operation: {
   signal: AbortSignal;
   progress: (done: number, total: number) => void;
   complete: () => Promise<void>;
-}) => Promise<void>;
+}) => Promise<void | 'review'>;
 
 export function coverDataUrl(cover: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -142,12 +130,13 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
       const { cover, ...details } = await identifyComic(item.files, {
         signal: controller.signal, folder: item.folder, library: available.current, archiveIndex,
       });
+      const declaredSlug = await declaredImportSlug(item, archiveIndex);
       if (!details.metadata.title?.trim()) {
         details.metadata.title = item.name.replace(/\.(?:kanapanel\.)?[a-z0-9]+$/i, '').trim() || item.name;
         details.provenance.title = { source: item.folder ? 'folder' : 'filename', confidence: 0.35 };
       }
       if (cover) details.coverDataUrl = await coverDataUrl(cover).catch(() => undefined);
-      if (!controller.signal.aborted) patch(item.id, { state: 'ready', details, suggested: details, chapterCount });
+      if (!controller.signal.aborted) patch(item.id, { state: 'ready', details, suggested: details, chapterCount, declaredSlug });
     } catch (error) {
       if (!controller.signal.aborted) {
         patch(item.id, {
@@ -213,13 +202,17 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
       return completion;
     };
     try {
-      await run.save(item, {
+      const result = await run.save(item, {
         signal: run.controller.signal,
         complete,
         progress: (done, total) => {
           if (writes.current === run && !run.controller.signal.aborted) patch(id, { progress: { done, total } }, false);
         },
       });
+      if (result === 'review') {
+        if (writes.current === run) patch(id, { state: 'ready' });
+        return;
+      }
       await complete();
     } catch (error) {
       if (writes.current !== run || completion) return;

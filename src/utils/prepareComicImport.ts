@@ -1,7 +1,7 @@
 import { t } from '../i18n/messages';
 import { isPageImage } from '../native/comicImport';
 import { readComicCoverPage } from './identificationCoverPage';
-import { openComicZip } from './identificationZip';
+import { openComicZip, type ComicZipIndex } from './identificationZip';
 import { importPath, type ImportSource } from './importQueue';
 import {
   comicImageType, readCbzComic, readEpubComic, readImageZipComic, readMokuroComic, readProcessedComic,
@@ -32,6 +32,28 @@ export function importPageFiles(source: ImportSource): File[] {
 
 export function isUnprocessedImport(source: ImportSource) {
   return source.kind === 'pdf' || (source.kind === 'pages' && !source.files.some((file) => /\.mokuro$/i.test(file.name)));
+}
+
+/** Only a processed manifest can assign a stable account identity to a new import. */
+export async function declaredImportSlug(source: ImportSource, archive?: ComicZipIndex): Promise<string | undefined> {
+  const document = /(?:^|\/)manifest\.json$/i;
+  const chapter = /(?:^|\/)data\.json$/i;
+  let text: string | undefined;
+  if (archive?.entries.some(({ name }) => chapter.test(name))) {
+    const entry = archive.entries.find(({ name }) => document.test(name));
+    const bytes = entry && await archive.read(entry, 1024 * 1024);
+    if (bytes) text = new TextDecoder().decode(bytes);
+  } else if (source.kind === 'processed' && source.files.some((file) => chapter.test(importPath(file)))) {
+    const file = source.files.find((file) => document.test(importPath(file)) && file.size < 1024 * 1024);
+    if (file) text = await file.text();
+  }
+  if (!text) return;
+  try {
+    const { series_slug: slug } = JSON.parse(text) as { series_slug?: unknown };
+    if (typeof slug === 'string' && /^[a-z0-9-]{2,60}$/.test(slug)) return slug;
+  } catch {
+    // The full importer reports malformed chapter or manifest documents.
+  }
 }
 
 function looseEntries(files: File[], signal?: AbortSignal): LocalEntry[] {

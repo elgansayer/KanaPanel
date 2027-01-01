@@ -264,6 +264,24 @@ try {
   assert.equal(await dialog.getByText('Unfinished imports are ready for review.').count(), 0, 'successfully opened comics leave no interrupted draft');
   step('reopening the queue preserves the pages and manual edits without restarting the import');
 
+  const groupedComic = file('Collected Days volume 2.cbz', 'application/zip', zipSync({
+    'Collected Days volume 2/chapter 1/page_001.webp': picture,
+    'Collected Days volume 2/chapter 2/page_001.webp': alternatePicture,
+  }));
+  await picker.setInputFiles(groupedComic);
+  await dialog.getByRole('button', { name: 'Add comic', exact: true }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByTestId('open-chapters-btn').waitFor();
+  const chapterIds = await page.evaluate(async () => {
+    const { findDeviceComics } = await import('/src/native/comicStore.ts');
+    const { GUEST_PROFILE_ID } = await import('/src/utils/profileStorage.ts');
+    const { series, manifests } = await findDeviceComics(GUEST_PROFILE_ID);
+    const saved = series.find((entry) => entry.english_title.startsWith('Collected Days'));
+    return manifests.get(saved?.series_slug)?.chapters.map(({ chapter_id }) => chapter_id);
+  });
+  assert.deepEqual(chapterIds, ['chapter_0001_v0002', 'chapter_0002_v0002']);
+  step('a comic archive with named volumes and chapters opens with both original chapter identities');
+
   const storage = await page.evaluate(async () => {
     const { createImportDraftStore, clearImportDrafts, DRAFT_LIFETIME, MAX_DRAFT_BYTES } = await import('/src/utils/importDrafts.ts');
     const owner = createImportDraftStore('draft-test-a');

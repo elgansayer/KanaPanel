@@ -153,6 +153,61 @@ test('volume uploads remain separate and an existing chapter cannot be replaced 
   assert.deepEqual(replaced.body.manifest.chapters.map((item: { title: string }) => item.title), ['Confirmed replacement', 'Second volume']);
 });
 
+test('confirmed append preserves existing chapters and recovery remains private to the operation', async () => {
+  const seriesSlug = 'append-test';
+  const initialToken = 'a'.repeat(32);
+  const appendToken = 'b'.repeat(32);
+  const author = 'append-owner';
+  const stranger = 'append-other';
+  const page = await sharp({ create: { width: 100, height: 150, channels: 3, background: '#eee' } }).webp().toBuffer();
+  function save(id: number, title: string, token: string, owner: string, append: boolean, replace = false) {
+    const chapterId = `chapter_000${id}`;
+    const form = new FormData();
+    form.set('seriesSlug', seriesSlug);
+    form.set('englishTitle', append ? 'Wrong title' : 'Original English title');
+    form.set('japaneseTitle', append ? 'Wrong original title' : 'Original title');
+    form.set('startUrl', append ? 'https://example.com/other' : 'https://example.com/original');
+    form.set('operationToken', token);
+    form.set(append ? 'appendToExisting' : 'createOnly', '1');
+    form.set('replaceChapters', String(replace));
+    form.set('relativePaths', JSON.stringify([`${chapterId}/data.json`, `${chapterId}/panel.webp`]));
+    form.append('files', new Blob([JSON.stringify({
+      chapter_id: chapterId, chapter_number: id, title, panels: [{ image_url: 'panel.webp' }],
+    })]), 'data.json');
+    form.append('files', new Blob([new Uint8Array(page)]), 'panel.webp');
+    return post('/api/upload/processed', form, owner);
+  }
+  const recover = (token: string, owner: string) =>
+    post('/api/upload/result', { seriesSlug, operationToken: token, kind: 'processed' }, owner);
+  const original = await save(1, 'Earlier chapter', initialToken, author, false);
+  assert.equal(original.status, 200);
+  assert.equal((await save(2, 'Another account', appendToken, stranger, true)).status, 404);
+  assert.equal((await save(1, 'Would replace earlier pages', appendToken, author, true, true)).status, 400);
+  const appended = await save(2, 'New chapter', appendToken, author, true);
+  assert.equal(appended.status, 200);
+  assert.deepEqual(appended.body.manifest.chapters.map((item: { title: string }) => item.title), ['Earlier chapter', 'New chapter']);
+  const read = (url: string, reader: string) => fetch(site + url, { headers: signedIn(reader) });
+  assert.deepEqual(await (await read(original.body.manifestUrl, stranger)).json(), original.body.manifest);
+  const { chapters: originalChapters, ...originalMetadata } = original.body.manifest;
+  const { chapters: appendedChapters, ...appendedMetadata } = appended.body.manifest;
+  assert.deepEqual(appendedMetadata, originalMetadata);
+  assert.deepEqual(appendedChapters[0], originalChapters[0]);
+  const incoming = appended.body.chapters[0];
+  assert.equal((await read(incoming.data_url, author)).status, 200);
+  assert.equal((await read(incoming.data_url, stranger)).status, 403);
+  assert.equal((await read(incoming.panels[0].image_url.replace('/private-chapters/', '/%70rivate-chapters/'), stranger)).status, 403);
+  assert.deepEqual(Buffer.from(await (await read(incoming.panels[0].image_url, author)).arrayBuffer()), page);
+  assert.equal((await post('/api/panels/split-chapter', { panels: incoming.panels }, stranger)).status, 403);
+  assert.deepEqual(await recover(appendToken, author), appended);
+  assert.deepEqual(await save(2, 'New chapter', appendToken, author, true), appended);
+  assert.equal((await recover(appendToken, stranger)).status, 404);
+  assert.equal((await recover('c'.repeat(32), author)).status, 404);
+  assert.deepEqual(await recover(initialToken, author), original);
+  assert.equal((await save(2, 'Accidental overwrite', 'd'.repeat(32), author, true)).status, 409);
+  const third = await save(3, 'Another new chapter', 'e'.repeat(32), author, true);
+  assert.deepEqual(third.body.manifest.chapters.map((item: { title: string }) => item.title), ['Earlier chapter', 'New chapter', 'Another new chapter']);
+});
+
 test('the panel cutter accepts large chapters after checking sign-in', async () => {
   const route = '/api/panels/split-chapter';
   const panels = Array.from({ length: 2001 }, (_, i) => ({

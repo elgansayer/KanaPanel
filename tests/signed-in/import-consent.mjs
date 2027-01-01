@@ -320,6 +320,57 @@ try {
   }));
   assert.notEqual(ids[0], ids[1], 'same titles in different tabs never share a storage destination');
   console.log('ok - concurrent ordinary web imports use different IDs and both finish');
+
+  const uid = await page.evaluate(async () => (await import('/src/firebase.ts')).auth.currentUser.uid);
+  const { projectId, firestoreDatabaseId } = JSON.parse(fs.readFileSync('firebase-applet-config.json', 'utf8'));
+  const database = `projects/${projectId}/databases/${firestoreDatabaseId}`;
+  const outsidePageTitle = 'Archive Beyond the First Page';
+  const deniedTitle = 'Unavailable Account Record';
+  const seriesDoc = (slug, title, owner, updatedAt) => ({
+    update: {
+      name: `${database}/documents/users/${uid}/series/${slug}`,
+      fields: {
+        ownerId: { stringValue: owner }, seriesSlug: { stringValue: slug },
+        englishTitle: { stringValue: title }, sourceType: { stringValue: 'uploaded' }, language: { stringValue: 'en' },
+        chapterCount: { integerValue: '1' }, updatedAt: { timestampValue: updatedAt },
+      },
+    },
+  });
+  const fixtures = [
+    seriesDoc('archive-beyond-the-first-page', outsidePageTitle, uid, '2000-01-01T00:00:00Z'),
+    seriesDoc('unavailable-account-record', deniedTitle, 'another-reader', '2000-01-01T00:00:00Z'),
+    ...Array.from({ length: 26 }, (_, i) => seriesDoc(`recent-fixture-${i}`, `Recent fixture ${i}`, uid, '2020-01-01T00:00:00Z')),
+  ];
+  const seeded = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/${database}/documents:commit`, {
+    method: 'POST', headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ writes: fixtures }),
+  });
+  assert.equal(seeded.status, 200, await seeded.clone().text());
+  const attemptedUploads = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && /\/api\/upload\/(processed|cloud-ocr)$/.test(request.url())) attemptedUploads.push(request.url());
+  });
+  const offPage = await openWebUpload(page);
+  assert.equal(await page.getByText(outsidePageTitle, { exact: true }).count(), 0, 'the older comic is outside the initial library page');
+  await offPage.dialog.getByLabel('Choose comic files').setInputFiles(processed(outsidePageTitle));
+  await offPage.dialog.getByTestId('upload-submit-btn').click();
+  await offPage.dialog.getByText('Choose how to handle this duplicate.', { exact: true }).waitFor();
+  await offPage.dialog.getByRole('button', { name: 'Retry', exact: true }).click();
+  await offPage.dialog.getByText('Possible duplicate', { exact: true }).first().waitFor();
+  await offPage.dialog.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await offPage.dialog.waitFor({ state: 'detached' });
+
+  const blocked = await openWebUpload(page);
+  await blocked.dialog.getByLabel('Choose comic files').setInputFiles(processed(deniedTitle));
+  await blocked.dialog.getByTestId('upload-submit-btn').click();
+  await blocked.dialog.getByRole('button', { name: 'Retry', exact: true }).waitFor();
+  assert.deepEqual(attemptedUploads, [], 'an off-page duplicate or a denied account lookup prevents uploading');
+  await blocked.dialog.getByRole('button', { name: 'Skip', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await blocked.dialog.waitFor({ state: 'detached' });
+  console.log('ok - account duplicate review finds older entries and blocks uploads when the lookup fails');
+
   async function abortOnAccountChange(ai) {
     const name = ai ? 'cross-account-ai' : 'cross-account-processed';
     const context = await contextFor(name + '-original');

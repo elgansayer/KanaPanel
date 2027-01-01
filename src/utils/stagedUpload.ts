@@ -13,7 +13,11 @@ export function resolveUploadFile(base: string, relative: string): string {
   return resolved;
 }
 
-export function readPriorUploadManifest(filename: string): { chapters: Record<string, unknown>[]; cover_image_url?: string } {
+export function readPriorUploadManifest(filename: string): {
+  chapters: Record<string, unknown>[];
+  cover_image_url?: string;
+  metadata?: Record<string, unknown>;
+} {
   let text: string;
   try {
     text = fs.readFileSync(filename, 'utf8');
@@ -21,14 +25,12 @@ export function readPriorUploadManifest(filename: string): { chapters: Record<st
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { chapters: [] };
     throw error;
   }
-  const parsed = JSON.parse(text) as { chapters?: unknown; cover_image_url?: unknown } | null;
+  const parsed = JSON.parse(text) as Record<string, unknown> | null;
   if (!parsed || !Array.isArray(parsed.chapters) || parsed.chapters.some((chapter) =>
     !chapter || typeof chapter !== 'object' || typeof chapter.chapter_id !== 'string'
   )) throw new Error('Upload failed.', { cause: new TypeError('Invalid manifest') });
-  return {
-    chapters: parsed.chapters,
-    cover_image_url: typeof parsed.cover_image_url === 'string' ? parsed.cover_image_url : undefined,
-  };
+  const { chapters, ...metadata } = parsed;
+  return { chapters, cover_image_url: typeof parsed.cover_image_url === 'string' ? parsed.cover_image_url : undefined, metadata };
 }
 
 /** Publish prepared assets first and the manifest last, restoring prior files if any rename fails. */

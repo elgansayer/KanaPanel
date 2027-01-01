@@ -1117,6 +1117,7 @@ export async function publishUserSeriesAndChaptersAtomic(
   requireNewUpload = false,
   signal?: AbortSignal,
   inferred?: Parameters<typeof mergeInferredTagFields>[1],
+  appendToExisting = false,
 ): Promise<SeriesEntry> {
   assertFirebaseAccount(uid, signal);
   const slug = series.series_slug;
@@ -1130,10 +1131,12 @@ export async function publishUserSeriesAndChaptersAtomic(
   // Check series doc once if we don't yet know whether it exists (preserves createdAt & chapterCount max)
   let seriesExists = knownExistingPaths.has(seriesPath);
   let prevChapterCount = 0;
-  if (requireNewUpload || !seriesExists || series.identification) {
+  const verifyUpload = requireNewUpload || appendToExisting;
+  if (verifyUpload || !seriesExists || series.identification) {
     try {
-      const snap = await (requireNewUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
-      if (requireNewUpload && !snap.exists()) {
+      const snap = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+      if (appendToExisting && !snap.exists()) throw new Error('Missing submission');
+      if (verifyUpload && !snap.exists()) {
         seriesExists = false;
         knownExistingPaths.delete(seriesPath);
       }
@@ -1141,7 +1144,7 @@ export async function publishUserSeriesAndChaptersAtomic(
         seriesExists = true;
         knownExistingPaths.add(seriesPath);
         const prev = snap.data();
-        if (requireNewUpload && prev.manifestUrl !== series.manifest_url) throw new Error('Upload identifier already in use.');
+        if (verifyUpload && prev.manifestUrl !== series.manifest_url) throw new Error('Upload identifier already in use.');
         prevChapterCount = typeof prev.chapterCount === 'number' ? prev.chapterCount : 0;
       }
     } catch (err) {
@@ -1161,7 +1164,7 @@ export async function publishUserSeriesAndChaptersAtomic(
   // and existing series use batched `in` queries (30 IDs/query) instead of N+1 getDoc calls.
   const confirmedExistingChapters = new Set<string>(existingChapterIds);
   const confirmedExistingPanels = new Set<string>();
-  if (seriesExists && chapters.length > 0) {
+  if (!appendToExisting && seriesExists && chapters.length > 0) {
     const idsToCheck: string[] = [];
     for (const ch of chapters) {
       const chId = sanitizeDocId(ch.chapter_id, `chapter_${ch.chapter_number}`);
@@ -1196,9 +1199,9 @@ export async function publishUserSeriesAndChaptersAtomic(
     try {
       committed = await retryTransientFirestoreWrite(async (attempt) => {
         assertFirebaseAccount(uid, signal);
-        if (attempt > 1) {
-          const parent = await (requireNewUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
-          if (requireNewUpload && parent.exists() && parent.data().manifestUrl !== series.manifest_url) {
+        if (attempt > 1 && !appendToExisting) {
+          const parent = await (verifyUpload ? getDocFromServer(seriesRef) : getDoc(seriesRef));
+          if (verifyUpload && parent.exists() && parent.data().manifestUrl !== series.manifest_url) {
             throw new Error('Upload identifier already in use.');
           }
           seriesExists = parent.exists();
@@ -1223,23 +1226,40 @@ export async function publishUserSeriesAndChaptersAtomic(
         const write = (batch: {
           set(ref: DocumentReference, data: DocumentData): void;
           update(ref: DocumentReference, data: DocumentData): void;
-        }, current?: SeriesEntry) => {
+        }, current?: SeriesEntry, existingAppendChapters?: ReadonlySet<string>) => {
           const createdPathsInBatch: string[] = [];
           let stored = published;
 
           for (const op of plannedOps) {
             if (op.kind === 'series') {
+              if (current && existingAppendChapters && !plannedOps.some(
+                (candidate) => candidate.kind === 'chapterSummary' && !existingAppendChapters.has(candidate.chapterId)
+              )) {
+                stored = current;
+                continue;
+              }
               const cleanAuthor = (series.original_author ?? '').trim().slice(0, 160);
               const cleanPublisher = (series.source_publisher ?? '').trim().slice(0, 160);
               const cleanAttribution = (series.source_attribution ?? '').trim().slice(0, 500);
-              const identification = mergeImportedIdentification(current?.identification, series.identification);
+              const incomingDetails = appendToExisting && series.identification ? {
+                metadata: {},
+                fingerprint: series.identification.fingerprint,
+                fingerprints: series.identification.fingerprints,
+              } : series.identification;
+              const identification = mergeImportedIdentification(current?.identification, incomingDetails);
               const incoming = withIdentification(series, identification);
               const privateIdentification = identificationFields(incoming);
               if (current) {
-                const editorial = inferred ? current : incoming;
+                const editorial = inferred || appendToExisting ? current : incoming;
                 const merged = inferred ? mergeInferredTagFields(current, inferred) : current;
                 stored = {
                   ...incoming,
+                  ...(appendToExisting && {
+                    cover_image_url: current.cover_image_url,
+                    start_url: current.start_url,
+                    last_episode_url: current.last_episode_url,
+                    source_attribution: current.source_attribution,
+                  }),
                   english_title: editorial.english_title,
                   series_title: editorial.series_title,
                   series_title_kana: editorial.series_title_kana,
@@ -1252,21 +1272,22 @@ export async function publishUserSeriesAndChaptersAtomic(
                   tag_suggestions: merged.tag_suggestions,
                   removed_tags: merged.removed_tags,
                   chapter_count: Math.max(nextCount, current.chapter_count),
-                  language: incoming.language && incoming.language !== UNKNOWN_LANGUAGE ? incoming.language : current.language,
+                  language: appendToExisting ? current.language :
+                    incoming.language && incoming.language !== UNKNOWN_LANGUAGE ? incoming.language : current.language,
                 };
                 batch.update(seriesRef, {
                   ...privateIdentification,
                   englishTitle: (stored.english_title || stored.series_title).slice(0, 160),
                   japaneseTitle: (stored.series_title || stored.english_title).slice(0, 160),
                   titleKana: (stored.series_title_kana || stored.series_title || stored.english_title).slice(0, 200),
-                  coverImageUrl: safeUrl(series.cover_image_url, 1000),
-                  lastEpisodeUrl: safeUrl(series.last_episode_url, 500),
+                  coverImageUrl: safeUrl(stored.cover_image_url, 1000),
+                  lastEpisodeUrl: safeUrl(stored.last_episode_url, 500),
                   manifestUrl: safeUrl(series.manifest_url, 500),
                   chapterCount: stored.chapter_count,
                   sourceType: series.source_type ?? 'scraped',
                   originalAuthor: (stored.original_author ?? '').trim().slice(0, 160),
                   sourcePublisher: (stored.source_publisher ?? '').trim().slice(0, 160),
-                  sourceAttribution: cleanAttribution,
+                  sourceAttribution: (stored.source_attribution ?? '').trim().slice(0, 500),
                   ...(inferred && {
                     ...serializeUserTagFields(stored.tags, stored.removed_tags),
                     tagSuggestions: publicTagCodes(stored.tag_suggestions),
@@ -1303,6 +1324,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 createdPathsInBatch.push(seriesPath);
               }
             } else if (op.kind === 'chapterSummary') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
               const ch = op.chapter;
               const chPath = `users/${uid}/series/${slug}/chapters/${op.chapterId}`;
               const chRef = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
@@ -1340,6 +1362,7 @@ export async function publishUserSeriesAndChaptersAtomic(
                 createdPathsInBatch.push(chPath);
               }
             } else if (op.kind === 'chapterPanels') {
+              if (existingAppendChapters?.has(op.chapterId)) continue;
               const panelsPath = `users/${uid}/series/${slug}/chapterPanels/${op.chapterId}`;
               const panelsRef = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
               const isExisting =
@@ -1369,15 +1392,29 @@ export async function publishUserSeriesAndChaptersAtomic(
           return { paths: createdPathsInBatch, series: stored };
         };
         assertFirebaseAccount(uid, signal);
-        if (plannedOps.some((op) => op.kind === 'series')) {
+        if (appendToExisting || plannedOps.some((op) => op.kind === 'series')) {
           // Firestore retries when another device edits the parent while this chapter is being saved.
           const written = await runTransaction(db, async (transaction) => {
             const current = await transaction.get(seriesRef);
             assertFirebaseAccount(uid, signal);
-            if (requireNewUpload && current.exists() && current.data().manifestUrl !== series.manifest_url) {
+            if (appendToExisting && (!current.exists() || current.data().sourceType !== 'uploaded')) throw new Error('Missing submission');
+            if (verifyUpload && current.exists() && current.data().manifestUrl !== series.manifest_url) {
               throw new Error('Upload identifier already in use.');
             }
-            return write(transaction, current.exists() ? mapUserSeriesDoc(current) : undefined);
+            const currentSeries = current.exists() ? mapUserSeriesDoc(current) : undefined;
+            if (!appendToExisting) return write(transaction, currentSeries);
+            // Replaying an append must retain changes made since its first publication.
+            const existing = new Set<string>();
+            await Promise.all(plannedOps.flatMap((op) => {
+              if (op.kind !== 'chapterSummary') return [];
+              const chapter = doc(db, 'users', uid, 'series', slug, 'chapters', op.chapterId);
+              const panels = doc(db, 'users', uid, 'series', slug, 'chapterPanels', op.chapterId);
+              return [Promise.all([transaction.get(chapter), transaction.get(panels)]).then((snapshots) => {
+                if (snapshots.some((snapshot) => snapshot.exists())) existing.add(op.chapterId);
+              })];
+            }));
+            assertFirebaseAccount(uid, signal);
+            return write(transaction, currentSeries, existing);
           });
           assertFirebaseAccount(uid, signal);
           return written;

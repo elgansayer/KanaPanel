@@ -4003,6 +4003,7 @@ export default function App() {
       const uid = user?.uid ?? null;
       const verify = () => assertFirebaseAccount(uid, signal);
       verify();
+      if (result.appendToExisting && (!user || !profileReady)) throw new Error(t('Upload failed.'));
       const previous = [...cloudSeries, ...customSeries].find((s) => s.series_slug === result.series.series_slug);
       if (previous && previous.manifest_url !== result.series.manifest_url) {
         throw new Error('Upload identifier already in use.');
@@ -4035,14 +4036,18 @@ export default function App() {
 
       if (user && profileReady) {
         // Save to user's private profile library
-        series = await publishUserSeriesAndChaptersAtomic(user.uid, series, publishInputs, undefined, true, signal, prepared?.inferred);
+        series = await publishUserSeriesAndChaptersAtomic(
+          user.uid, series, publishInputs, undefined, true, signal, prepared?.inferred, result.appendToExisting,
+        );
         verify();
         if (!isCurrentProfile()) return;
-        for (const ch of result.chapters) {
-          cloudChapterPanelsCacheRef.current.set(
-            `${series.series_slug}::${ch.chapter_id}`,
-            { panels: ch.panels, updatedAt: ch.updated_at ?? 0 }
-          );
+        if (!result.appendToExisting) {
+          for (const ch of result.chapters) {
+            cloudChapterPanelsCacheRef.current.set(
+              `${series.series_slug}::${ch.chapter_id}`,
+              { panels: ch.panels, updatedAt: ch.updated_at ?? 0 }
+            );
+          }
         }
         setCloudSeries((prev) => [
           ...prev.filter((s) => s.series_slug !== series.series_slug),
@@ -4050,7 +4055,7 @@ export default function App() {
         ]);
 
         // Also publish to the public Community Gallery if toggled on
-        if (result.shareToCommunity) {
+        if (result.shareToCommunity && !result.appendToExisting) {
           try {
             const communityEntry = await publishCommunitySeriesAndChaptersAtomic(
               user,
@@ -4094,12 +4099,12 @@ export default function App() {
         setCustomSeries((prev) => prev.map((item) => item === initialSeries ? taggedSeries : item));
       }).catch((error) => console.warn('Background comic tagging failed:', error));
 
-      addCustomChapters(finalActiveSlug, result.chapters);
+      if (!result.appendToExisting) addCustomChapters(finalActiveSlug, result.chapters);
       if (!open) return;
       await beforeOpen?.();
       verify();
       setActiveSeriesSlug(finalActiveSlug);
-      setManifest({ ...result.manifest, series_slug: finalActiveSlug });
+      if (!result.appendToExisting) setManifest({ ...result.manifest, series_slug: finalActiveSlug });
       if (result.chapters[0]) {
         setCurrentChapterId(result.chapters[0].chapter_id);
       }

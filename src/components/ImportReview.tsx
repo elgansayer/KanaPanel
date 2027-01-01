@@ -232,7 +232,7 @@ export function ImportQueueList({ queue, duplicateWarnings, onSave, canSave, con
         {plural(ready.length, 'Add {count} selected comic', 'Add {count} selected comics')}
       </button>
     </>}
-    {finished === total && <p role="status" className="font-bold">
+    {finished === total && !queue.saving && <p role="status" className="font-bold">
       {t('Import finished. Added {saved}, skipped {skipped}, failed {failed}.', { saved, skipped, failed })}
     </p>}
   </section>;

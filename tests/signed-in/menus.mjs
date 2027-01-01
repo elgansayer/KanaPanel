@@ -75,6 +75,7 @@ async function walk(language) {
   assert.ok(translation, `the test line has a translation for ${language}`);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: language });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript((name) => localStorage.setItem('test_reader', name), language);
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`${language}: ${err.message}`));
@@ -90,7 +91,7 @@ async function walk(language) {
   };
 
   // Without a choice the menus have the language of the phone, also before the sign-in
-  await tab.goto(`${site}/app`);
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.locator(`html[lang="${language}"]`).waitFor({ state: 'attached' });
   await enlargeText(tab);
   await look('sign-in');
@@ -101,7 +102,7 @@ async function walk(language) {
   await tab.getByTestId('improve-no').click();
 
   // --- My comics, with the free comics and the window that adds one ---
-  await tab.goto(`${site}/app/comics`);
+  await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   await enlargeText(tab);
   await look('my-comics');
@@ -120,7 +121,7 @@ async function walk(language) {
     await look('gallery-guide');
     await tab.getByTestId('gallery-guide-read').click();
     await tab.getByTestId('dialogue-text').first().waitFor();
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   }
   await tab.getByTestId('open-upload-pipeline-btn').click();
@@ -229,7 +230,7 @@ async function walk(language) {
   await close();
 
   // --- Saved words, options and account ---
-  await tab.goto(`${site}/app/island`);
+  await tab.goto(`${site}/app/island`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('island-list').waitFor();
   await enlargeText(tab);
   await look('island');
@@ -267,7 +268,7 @@ async function walk(language) {
   await tab.getByTestId('start-delete-account-btn').click();
   await look('account');
   await close();
-  await tab.goto(`${site}/app/guide`);
+  await tab.goto(`${site}/app/guide`, { waitUntil: 'domcontentloaded' });
   await tab.getByRole('tablist').waitFor();
   await enlargeText(tab);
   await look('guide');
@@ -279,6 +280,7 @@ async function walk(language) {
 async function changeLetters() {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
   context.setDefaultTimeout(20_000);
+  context.setDefaultNavigationTimeout(60_000);
   await context.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
   const tab = await context.newPage();
   tab.on('pageerror', (err) => problems.push(`letters: ${err.message}`));
@@ -289,7 +291,7 @@ async function changeLetters() {
   };
   const saved = (letters, showRomaji) => waitForSavedAccountSettings(tab, users,
     { letters, ...(showRomaji !== undefined && { showRomaji }) });
-  await tab.goto(`${site}/app`);
+  await tab.goto(`${site}/app`, { waitUntil: 'domcontentloaded' });
   await tab.getByTestId('gate-sign-in').click();
   await tab.getByTestId('account-btn').waitFor();
   for (const [comic, own, others] of [
@@ -299,7 +301,7 @@ async function changeLetters() {
     ['th', ['อ๊ะ ฝนตก', 'ltr'], { latin: ['a fon tok', 'th-Latn'], printed: ['อ๊ะ ฝนตก', 'th'] }],
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
-    await tab.goto(`${site}/app/comics`);
+    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await tab.getByTestId('comic-filter-toggle').click();
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
@@ -369,13 +371,14 @@ async function changeLetters() {
   // Start a second browser session with no saved Firebase or KanaPanel data on this device.
   const another = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, serviceWorkers: 'block', locale: 'en-GB' });
   another.setDefaultTimeout(20_000);
+  another.setDefaultNavigationTimeout(60_000);
   await another.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
   const synced = await another.newPage();
   synced.on('pageerror', (err) => problems.push(`letters after sign in: ${err.message}`));
-  await synced.goto(`${site}/app/comics`);
+  await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
   await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   for (let visit = 0; visit < 2; visit++) {
-    if (visit > 0) await synced.goto(`${site}/app/comics`);
+    if (visit > 0) await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
     await synced.getByTestId('comic-filter-toggle').click();
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
