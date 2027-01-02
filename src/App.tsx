@@ -5861,7 +5861,7 @@ export default function App() {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:justify-self-end">
           {activeView === 'island' && <div ref={setIslandHeaderActions} className="empty:hidden" />}
-          {activeView === 'gallery' && <div ref={setGalleryHeaderActions} className="empty:hidden" />}
+          {(activeView === 'gallery' || activeView === 'library') && <div ref={setGalleryHeaderActions} className="empty:hidden" />}
 
           <Button variant="unstyled"
             type="button"
