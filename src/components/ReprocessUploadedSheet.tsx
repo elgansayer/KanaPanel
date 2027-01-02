@@ -40,7 +40,6 @@ export const ReprocessUploadedSheet: React.FC<ReprocessUploadedSheetProps> = ({
     label={t('Reprocess')}
     closeLabel={t('Close')}
     testId="reprocess-uploaded-sheet"
-    busy={busy}
     onClose={onClose}
     heading={<h2 className="text-xl font-bold leading-snug break-words">{comicName(series.english_title)}</h2>}
   >

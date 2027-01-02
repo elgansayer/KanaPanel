@@ -3872,6 +3872,7 @@ export default function App() {
           if (manifestRes.ok) {
             const fresh = (await manifestRes.json()) as SeriesManifest;
             const refreshed = [];
+            const refreshedChapters: ChapterData[] = [];
             for (const summary of fresh.chapters || []) {
               const url = chapterFetchUrl(slug, summary);
               if (!url) continue;
@@ -3879,6 +3880,7 @@ export default function App() {
               if (!chapterRes.ok) continue;
               const chapter = (await chapterRes.json()) as ChapterData;
               cloudChapterPanelsCacheRef.current.delete(`${slug}::${summary.chapter_id}`);
+              refreshedChapters.push(chapter);
               refreshed.push({
                 chapter_id: chapter.chapter_id,
                 chapter_number: chapter.chapter_number,
@@ -3892,7 +3894,11 @@ export default function App() {
               });
             }
             if (refreshed.length > 0) {
-              const updated = await publishUserSeriesAndChaptersAtomic(user.uid, series, refreshed);
+              const prepared = await backgroundUploadTagging(series, refreshedChapters);
+              const updatedSeries = withComicDetails(series, series, refreshedChapters, prepared);
+              const updated = await publishUserSeriesAndChaptersAtomic(
+                user.uid, updatedSeries, refreshed, undefined, false, undefined, prepared.inferred
+              );
               setCloudSeries((prev) => [...prev.filter((item) => item.series_slug !== slug), updated]);
             }
           }
@@ -4024,7 +4030,9 @@ export default function App() {
         setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
         setReprocessUploaded(null);
       } catch (err) {
-        setReprocessUploadedError(err instanceof Error ? err.message : t('The comic could not be converted.'));
+        const message = err instanceof Error ? err.message : t('The comic could not be converted.');
+        setReprocessUploadedError(message);
+        setActionNotice({ message });
       } finally {
         setReprocessUploadedBusy(false);
         setReprocessingSeriesSlug(null);
@@ -7018,7 +7026,7 @@ export default function App() {
               void handleReprocessUploadedSeries(target);
             }
           }}
-          onClose={() => { if (!reprocessUploadedBusy) setReprocessUploaded(null); }}
+          onClose={() => setReprocessUploaded(null)}
         />
       )}
       <DisplayDrawer

@@ -583,6 +583,7 @@ try {
     assert.equal(await volume.inputValue(), '2');
     await chapter.fill('4');
     await volume.fill('7');
+    await sheet.getByRole('radio', { name: /^Show the pages/ }).check();
   };
   let processedRequests = 0;
   const isProcessedUpload = (request) =>

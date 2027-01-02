@@ -1142,9 +1142,9 @@ try {
   await app.getByRole('button', { name: /^Add (a )?comic/ }).first().click();
   const addComic = app.getByRole('dialog');
   await addComic.getByLabel('Choose comic files').setInputFiles('examples/rainy-day-cat.pdf');
-  const freePdf = addComic.getByRole('radio', { name: /^Show the pages/ });
-  await freePdf.and(addComic.locator(':checked')).waitFor();
-  assert.equal(await freePdf.isChecked(), true);
+  const readPdf = addComic.getByRole('radio', { name: /^Read with AI/ });
+  await readPdf.and(addComic.locator(':checked')).waitFor();
+  assert.equal(await readPdf.isChecked(), true, 'a signed-in PDF defaults to processing');
   await addComic.getByRole('radio', { name: /^Read with AI/ }).click();
   await addComic.getByTestId('none-left').getByText('You can buy more on our website, kanapanel.com, and use them here with the same account.').waitFor();
   assert.equal(await addComic.locator('a[href]').count(), 0, 'Google Play forbids a link to where packs are sold');

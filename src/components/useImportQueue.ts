@@ -10,6 +10,8 @@ import { editImportMetadata, splitComicSelection, type ImportSource } from '../u
 import { yieldToMainThread } from '../utils/importYield';
 
 export interface ImportItem extends ImportSource, ImportDraft {
+  /** An archive that already contains data.json or .mokuro annotations needs no text recognition. */
+  processedArchive?: boolean;
   restored?: boolean;
   sourceMissing?: boolean;
   progress?: { done: number; total: number };
@@ -123,11 +125,14 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
     try {
       let archiveIndex: Awaited<ReturnType<typeof openComicZip>> | undefined;
       let chapterCount: number | undefined;
+      let processedArchive = false;
       if (item.kind === 'archive') {
         archiveIndex = await openComicZip(item.files[0], controller.signal).catch(() => {
           throw new Error(t('This file is not a readable .zip file.'));
         });
         chapterCount = archiveIndex.entries.filter(({ name }) => /(?:^|\/)data\.json$/i.test(name)).length || 1;
+        processedArchive = archiveIndex.entries.some(({ name }) => /(?:^|\/)data\.json$/i.test(name) || /\.mokuro$/i.test(name))
+          || item.files.some((file) => /\.mokuro$/i.test(file.name));
       }
       const { cover, ...details } = await identifyComic(item.files, {
         signal: controller.signal, folder: item.folder, library: available.current, archiveIndex,
@@ -138,7 +143,10 @@ export function useImportQueue(library: readonly LibraryIdentificationEntry[] = 
         details.provenance.title = { source: item.folder ? 'folder' : 'filename', confidence: 0.35 };
       }
       if (cover) details.coverDataUrl = await coverDataUrl(cover).catch(() => undefined);
-      if (!controller.signal.aborted) patch(item.id, { state: 'ready', details, suggested: details, chapterCount, declaredSlug });
+      if (!controller.signal.aborted) patch(item.id, {
+        state: 'ready', details, suggested: details, chapterCount, declaredSlug,
+        ...(item.kind === 'archive' ? { processedArchive } : {}),
+      });
     } catch (error) {
       if (!controller.signal.aborted) {
         patch(item.id, {
