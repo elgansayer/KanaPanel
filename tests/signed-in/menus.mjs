@@ -200,6 +200,7 @@ async function walk(language) {
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
+  await showFreeComics(tab);
   await openComicFilters(tab);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
@@ -526,10 +527,12 @@ async function changeLetters() {
     ['th', ['อ๊ะ ฝนตก', 'ltr'], { latin: ['a fon tok', 'th-Latn'], printed: ['อ๊ะ ฝนตก', 'th'] }],
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
-    await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    await tab.goto(`${site}/app/library`, { waitUntil: 'domcontentloaded' });
+    await showFreeComics(tab);
     await openComicFilters(tab);
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
+    await closeComicFilters(tab);
     await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
     await shows(own[0], comic, own[1]);
     await tab.waitForFunction(() => getComputedStyle(document.querySelector('article img')).opacity === '1');
@@ -646,14 +649,15 @@ async function changeLetters() {
   await another.addInitScript(() => localStorage.setItem('test_reader', 'letters'));
   const synced = await another.newPage();
   synced.on('pageerror', (err) => problems.push(`letters after sign in: ${err.message}`));
-  await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+  await synced.goto(`${site}/app/library`, { waitUntil: 'domcontentloaded' });
   await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   for (let visit = 0; visit < 2; visit++) {
-    if (visit > 0) await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
+    if (visit > 0) await synced.goto(`${site}/app/library`, { waitUntil: 'domcontentloaded' });
+    await showFreeComics(synced);
     await openComicFilters(synced);
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
-    await showFreeComics(synced);
+    await closeComicFilters(synced);
     const koreaCard = synced.getByTestId('gallery-card-free-rainy-day-cat-ko').getByRole('button').first();
     // Sync may already have moved this comic from the gallery into Continue reading.
     const resumeKorean = synced.getByTestId('continue-reading').filter({ hasText: '비 오는 날의 고양이' })
