@@ -13,20 +13,29 @@ const HOME = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), '.c
 const ADB = path.join(SDK, 'platform-tools/adb');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// The same controls are always visible on tablets and collapsed on phones.
+// Search and filters open in a responsive sheet/drawer on every screen size.
 export async function openComicFilters(page) {
-  const toggle = page.getByTestId('comic-filter-toggle');
-  await toggle.waitFor({ state: 'attached' });
-  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') {
-    await toggle.click();
+  const sheet = page.getByTestId('comic-filter-sheet');
+  if (!(await sheet.isVisible())) {
+    await page.getByTestId('comic-filter-toggle').click();
+    await sheet.waitFor();
   }
   await page.getByTestId('comic-language-picker').waitFor();
+}
+
+export async function closeComicFilters(page) {
+  const sheet = page.getByTestId('comic-filter-sheet');
+  if (await sheet.isVisible()) {
+    await page.getByTestId('comic-filter-done').click();
+    await sheet.waitFor({ state: 'detached' });
+  }
 }
 
 export async function setFreeComicFilter(page, enabled) {
   await openComicFilters(page);
   const free = page.getByTestId('comic-free-filter');
   if ((await free.getAttribute('aria-pressed') === 'true') !== enabled) await free.click();
+  await closeComicFilters(page);
 }
 
 /** Google Play takes 9:16 pictures. */
@@ -37,13 +46,11 @@ export const SCREENS = {
 };
 
 export async function chooseComicLanguage(page, language) {
-  const toggle = page.getByTestId('comic-filter-toggle');
+  await openComicFilters(page);
   const picker = page.getByTestId('comic-language-picker');
-  await toggle.or(picker).filter({ visible: true }).first().waitFor();
-  if (await toggle.isVisible() && await toggle.getAttribute('aria-expanded') === 'false') await toggle.click();
-  await picker.waitFor();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   if (language) await picker.selectOption(language);
+  await closeComicFilters(page);
 }
 
 /** The newest installed image of an Android version, best first: one that lets a release build be tested. */

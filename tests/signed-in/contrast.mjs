@@ -5,7 +5,7 @@
 //
 // The black-and-white comic is added to the copy of the gallery that `run.sh` makes, so this script
 // must never run in the repository itself.
-import { showFreeComics } from './freeComics.mjs';
+import { openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -130,11 +130,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 async function openComic(tab, comic) {
   const { slug } = comic;
   await tab.goto(`${site}/app/comics`);
+  await openComicFilters(tab);
   // The list of free comics is paged, so the comic is looked for by name.
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(comic.search);
-  // On a phone the language picker is behind "Find comics".
   const picker = tab.getByTestId('comic-language-picker');
-  if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
   // Show every language first, so Japanese is always one of the choices.
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');

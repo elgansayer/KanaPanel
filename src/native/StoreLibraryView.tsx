@@ -23,6 +23,7 @@ import { Button, IconButton, TextField } from '../ui/components';
 import type { AppAppearance } from '../utils/appearanceModel';
 
 interface StoreLibraryViewProps {
+  headerActions: HTMLElement | null;
   signedOut: boolean;
   linkComics: boolean;
   seriesList: SeriesEntry[];
@@ -43,6 +44,7 @@ interface StoreLibraryViewProps {
 }
 
 export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
+  headerActions,
   signedOut,
   linkComics,
   seriesList,
@@ -250,7 +252,7 @@ export const StoreLibraryView: React.FC<StoreLibraryViewProps> = ({
         </p>
       )}
 
-      <ComicFilter filter={filter} collapseOnDesktop collapseOnFreeSelection extraFilters={filter.freeOnly ? undefined : savedTextSearch} />
+      <ComicFilter filter={filter} headerActions={headerActions} collapseOnFreeSelection extraFilters={filter.freeOnly ? undefined : savedTextSearch} />
       {!filter.freeOnly && <>
         <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
         <LibrarySeries groups={groups} onOpen={onSelectSeries} render={list} />

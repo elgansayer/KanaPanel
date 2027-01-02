@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FileUp } from 'lucide-react';
+import { FileUp, Plus } from 'lucide-react';
 import { PUBLISHER_NAMES } from '../utils/gigaviewer';
 import { t } from '../i18n/messages';
 import { Button, TextField } from '../ui/components';
@@ -33,86 +33,95 @@ export const AddComicBar: React.FC<AddComicBarProps> = ({ onReadFromLink, onOpen
     }
   };
 
-  const field = 'w-full min-h-[52px] px-4 rounded-xl border-2 text-base';
+  const field = 'min-w-[min(100%,8.5rem)] flex-1 min-h-[48px] px-3 rounded-xl border text-base';
   const fieldStyle = {
     backgroundColor: 'var(--reader-bg)',
-    borderColor: 'var(--reader-text-muted)',
+    borderColor: 'var(--reader-border)',
     color: 'var(--reader-text)',
   };
 
   return (
     <section
       aria-labelledby="add-comic-heading"
-      className="rounded-2xl border p-4 space-y-3"
+      className="min-w-0 rounded-2xl border p-4 sm:p-5 flex flex-col justify-between gap-3.5"
       style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
     >
-      <h2 id="add-comic-heading" className="text-lg font-bold">
-        {t('Add a comic')}
-      </h2>
-      <form onSubmit={submit} data-testid="read-link-form" className="space-y-3">
-        <div className="flex flex-col sm:flex-row gap-2">
-          <TextField
-            id="gallery-link"
-            type="url"
-            inputMode="url"
-            required
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
-            placeholder={t('Paste a chapter link')}
-            aria-label={t('Chapter link')}
-            aria-describedby="gallery-link-sites"
-            aria-invalid={Boolean(error)}
-            className={field}
-            style={fieldStyle}
-          />
-          <Button variant="unstyled"
-            type="submit"
-            disabled={submitting}
-            data-testid="read-link-submit"
-            // Stands out once there is a link to read; until then Continue is the main button
-            className={`button min-h-[52px] en:whitespace-nowrap ${url ? 'button-main' : ''}`}
-          >
-            {submitting ? t('Opening link...') : t('Read this link')}
-          </Button>
-        </div>
-        {url && (
-          <div className="space-y-1.5">
-            <label htmlFor="gallery-en-title" className="block text-base font-bold">
-              {t('English name (optional)')}
-            </label>
+      <div className="space-y-3">
+        <h2 id="add-comic-heading" className="text-lg font-bold flex items-center gap-2">
+          <Plus className="size-5 shrink-0" style={{ color: 'var(--reader-text-muted)' }} aria-hidden="true" />
+          <span>{t('Add a comic')}</span>
+        </h2>
+        <form onSubmit={submit} data-testid="read-link-form" className="space-y-3">
+          <div className="flex flex-wrap gap-2">
             <TextField
-              id="gallery-en-title"
-              type="text"
-              maxLength={160}
-              value={englishTitle}
-              onChange={(e) => setEnglishTitle(e.target.value)}
+              id="gallery-link"
+              type="url"
+              inputMode="url"
+              required
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+              placeholder={t('Paste a chapter link')}
+              aria-label={t('Chapter link')}
+              aria-describedby="gallery-link-sites"
+              aria-invalid={Boolean(error)}
               className={field}
               style={fieldStyle}
             />
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={submitting}
+              data-testid="read-link-submit"
+              className="min-h-[48px] max-w-full px-3.5! sm:px-5! shrink-0 sm:en:whitespace-nowrap"
+            >
+              {submitting ? t('Opening link...') : t('Read this link')}
+            </Button>
           </div>
-        )}
-        {error && (
-          <p role="alert" className="text-base font-bold">
-            {t(error)}
+          {url && (
+            <div className="space-y-1.5">
+              <label htmlFor="gallery-en-title" className="block text-base font-bold">
+                {t('English name (optional)')}
+              </label>
+              <TextField
+                id="gallery-en-title"
+                type="text"
+                maxLength={160}
+                value={englishTitle}
+                onChange={(e) => setEnglishTitle(e.target.value)}
+                className="w-full min-h-[48px] px-3.5 rounded-xl border text-base"
+                style={fieldStyle}
+              />
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-base font-bold">
+              {t(error)}
+            </p>
+          )}
+        </form>
+      </div>
+      <div className="space-y-1.5">
+        <Button
+          variant="unstyled"
+          type="button"
+          onClick={onOpenUploadModal}
+          data-testid="open-upload-pipeline-btn"
+          className="button gallery-upload-btn w-full min-h-[48px]"
+        >
+          <FileUp aria-hidden="true" />
+          <span>{t('Upload a PDF or images')}</span>
+        </Button>
+        <details id="gallery-link-sites" className="text-sm leading-relaxed">
+          <summary
+            className="disclosure-summary min-h-[48px] text-sm font-semibold cursor-pointer"
+            style={{ color: 'var(--reader-text-muted)' }}
+          >
+            {t('Which links work?')}
+          </summary>
+          <p className="pb-1" style={{ color: 'var(--reader-text-muted)' }}>
+            {t('Free chapters on {sites}. The author and publisher are credited, with a link to the original page.', { sites: SITES })}
           </p>
-        )}
-      </form>
-      <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start gap-x-5 gap-y-1">
-      <Button
-        type="button"
-        onClick={onOpenUploadModal}
-        data-testid="open-upload-pipeline-btn"
-        className="w-full sm:w-auto min-h-[52px]"
-      >
-        <FileUp aria-hidden="true" />
-        {t('Upload a PDF or images')}
-      </Button>
-      <details id="gallery-link-sites" className="text-base leading-relaxed sm:flex-1">
-        <summary className="min-h-[48px] inline-flex items-center font-semibold underline underline-offset-4 cursor-pointer">
-          {t('Which links work?')}
-        </summary>
-        <p>{t('Free chapters on {sites}. The author and publisher are credited, with a link to the original page.', { sites: SITES })}</p>
-      </details>
+        </details>
       </div>
     </section>
   );

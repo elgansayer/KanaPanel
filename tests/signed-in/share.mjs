@@ -1,5 +1,5 @@
 // An uploaded comic is private unless its reader shares it. Run with `npm run test:signed-in share`.
-import { showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -197,8 +197,9 @@ const comics = async (tab) => {
   await tab.goto(`${site}/app/comics`);
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
   // The fixtures have no dialogue, so a single-language filter hides them.
-  await tab.getByTestId('comic-filter-toggle').click();
+  await openComicFilters(tab);
   await tab.getByTestId('comic-language-picker').selectOption('*');
+  await closeComicFilters(tab);
 };
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
@@ -283,7 +284,7 @@ try {
   assert.equal(gallery.status(), 200, 'the signed-in reader can fetch published stories');
   assert.ok((await gallery.json()).some(story => story.editions.some(edition => edition.slug === slug)),
     'the published Thai edition is in the gallery response');
-  const collections = writer.getByTestId('comic-collection-picker');
+  await openComicFilters(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await showFreeComics(writer);
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
@@ -298,9 +299,13 @@ try {
   await writer.waitForFunction(src => [...document.images].some(img => img.src.endsWith(src) && img.naturalWidth > 0), `${base}/panel_1.webp`);
   step('a newly published Thai story opens with its panels after sign-in');
   await comics(writer);
+  await openComicFilters(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
   await showFreeComics(writer);
+  await openComicFilters(writer);
+  const collections = writer.getByTestId('comic-collection-picker');
   await collections.selectOption({ label: 'Start with cats' });
+  await closeComicFilters(writer);
   const lessons = writer.getByTestId('free-comics').getByRole('listitem');
   await writer.getByTestId('gallery-card-free-hello-cat-th').waitFor();
   assert.equal(await lessons.count(), 6);
@@ -309,12 +314,16 @@ try {
   await writer.getByTestId('free-comics').getByRole('combobox').first().selectOption('0');
   assert.equal(await writer.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.equal(await lessons.first().getAttribute('data-testid'), 'gallery-card-free-hello-cat-th');
+  await openComicFilters(writer);
   await writer.getByTestId('comic-tag-picker').selectOption('food');
+  await closeComicFilters(writer);
   await writer.getByTestId('gallery-card-free-three-fish-th').waitFor();
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
+  await openComicFilters(writer);
   await writer.getByTestId('comic-free-filter').click();
+  await closeComicFilters(writer);
   await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
@@ -330,7 +339,9 @@ try {
   await writer.keyboard.press('Escape');
   await writer.waitForFunction(() => !history.state?.over && !document.querySelector('[role="dialog"]'));
   await comics(writer);
+  await openComicFilters(writer);
   await writer.getByTestId('comic-tag-picker').selectOption('cats');
+  await closeComicFilters(writer);
   await writer.getByText('Private Cat', { exact: true }).first().waitFor();
   await writer.getByRole('button', { name: 'Remove tag Cats' }).click();
   step('the share box is empty for each upload, also after a shared one');
@@ -388,10 +399,12 @@ try {
   assert.equal(await restoredForm.getByLabel('School', { exact: true }).isChecked(), false, 'the account remembers the removed tag after retagging');
   assert.equal(await restoredForm.getByLabel(customLabel, { exact: true }).isChecked(), true, 'the account restores the owner’s custom tag on a new device');
   await comics(restored);
+  await openComicFilters(restored);
   await restored.getByTestId('comic-tag-picker').selectOption('custom:' + customLabel);
-  await restored.getByText('Advanced search', { exact: true }).click();
+  await restored.getByTestId('comic-filter-sheet').getByText('Advanced search', { exact: true }).click();
   await restored.getByLabel('Name this smart collection').fill('School finds');
   await restored.getByTestId('save-smart-collection').click();
+  await closeComicFilters(restored);
   await more(restored, sharedTitle + ' edited').click();
   await restored.getByTestId('edit-comic-btn').click();
   await restoredForm.getByRole('button', { name: 'Rename tag ' + customLabel }).click();
@@ -402,10 +415,12 @@ try {
   await restoredForm.getByRole('button', { name: 'Save', exact: true }).click();
   await restoredForm.waitFor({ state: 'detached' });
   await comics(restored);
+  await openComicFilters(restored);
   const smartCollections = restored.getByTestId('smart-collection-picker');
-  if (!(await smartCollections.isVisible())) await restored.getByText('Advanced search', { exact: true }).click();
+  if (!(await smartCollections.isVisible())) await restored.getByTestId('comic-filter-sheet').getByText('Advanced search', { exact: true }).click();
   await smartCollections.selectOption({ label: 'School finds' });
-  await restored.getByText('No comics found.', { exact: true }).waitFor();
+  await restored.getByTestId('comic-filter-sheet').getByText('No comics found.', { exact: true }).waitFor();
+  await closeComicFilters(restored);
   step('renaming a saved custom tag updates membership in a smart collection');
   await stale.getByTestId('upload-submit-btn').click();
   const appendReview = stale.getByTestId('import-append-review');
@@ -417,7 +432,9 @@ try {
 
   await comics(other);
   await more(other, sharedTitle + ' edited').waitFor();
+  await openComicFilters(other);
   await other.getByTestId('comic-tag-picker').selectOption('cats');
+  await closeComicFilters(other);
   const sharedCard = sharedRegion.getByRole('listitem').filter({ hasText: sharedTitle + ' edited' });
   const sharedId = (await sharedCard.getAttribute('data-testid')).replace(/^gallery-card-/, '');
   await more(other, sharedTitle + ' edited').click();

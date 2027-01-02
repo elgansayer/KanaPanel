@@ -1,5 +1,5 @@
 // Run with npm run test:signed-in boundaries.
-import { showFreeComics } from './freeComics.mjs';
+import { openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -45,7 +45,7 @@ async function openChapter(storageState) {
   const improve = tab.getByTestId('improve-no');
   if (await improve.isVisible()) await improve.click();
   await tab.goto(`${site}/app/comics`);
-  await tab.getByTestId('comic-filter-toggle').click();
+  await openComicFilters(tab);
   const languages = tab.getByTestId('comic-language-picker');
   if (await languages.locator('option[value="*"]').count()) await languages.selectOption('*');
   await languages.selectOption('ja');

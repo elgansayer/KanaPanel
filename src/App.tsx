@@ -792,6 +792,7 @@ export default function App() {
   const settingsAtOpenRef = useRef(settings);
   const [activeView, setActiveView] = useAppView();
   const [islandHeaderActions, setIslandHeaderActions] = useState<HTMLDivElement | null>(null);
+  const [galleryHeaderActions, setGalleryHeaderActions] = useState<HTMLDivElement | null>(null);
 
   // Firebase Auth & Cloud Sync State
   const [user, setUser] = useState<User | null>(null);
@@ -5754,7 +5755,7 @@ export default function App() {
           }}
           className="text-base sm:text-lg font-bold ltr:tracking-tight min-w-0 text-start min-h-[48px] flex items-center gap-2.5 sm:justify-self-start"
         >
-          {!STORE_BUILD && <img src="/icon.png" alt="" className="w-8 h-8 shrink-0 rounded-md" />}
+          {!STORE_BUILD && <img src="/icon.png" alt="" className="w-[32px] h-[32px] shrink-0 rounded-md" />}
           <span className="block truncate">KanaPanel</span>
         </Button>
 
@@ -5784,19 +5785,22 @@ export default function App() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0 sm:justify-self-end">
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:justify-self-end">
           {activeView === 'island' && <div ref={setIslandHeaderActions} className="empty:hidden" />}
+          {activeView === 'gallery' && <div ref={setGalleryHeaderActions} className="empty:hidden" />}
 
           <Button variant="unstyled"
             type="button"
             onClick={() => setOptionsOpen('menu')}
             aria-label={t('Options')}
-            className={`min-h-[48px] min-w-[48px] px-3 rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
+            className={`min-h-[48px] min-w-[48px] rounded-xl border-2 text-base font-bold flex items-center justify-center gap-2 en:whitespace-nowrap shrink-0 ${
+              inlineNavigation ? 'px-0 xl:px-3' : 'px-0'
+            } ${
               hideDrawerButton
             }`}
             style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
           >
-            <SlidersHorizontal className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <SlidersHorizontal className="size-[20px] shrink-0" aria-hidden="true" />
             <span className={inlineNavigation ? 'hidden xl:inline' : 'hidden'}>{t('Options')}</span>
           </Button>
 
@@ -5813,9 +5817,9 @@ export default function App() {
               style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
             >
               {user.photoURL ? (
-                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-11 h-11 object-cover" />
+                <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="w-[44px] h-[44px] object-cover" />
               ) : (
-                <UserRound className="w-6 h-6" aria-hidden="true" />
+                <UserRound className="size-[22px]" aria-hidden="true" />
               )}
             </Button>
           ) : !authReady ? null : (
@@ -5943,6 +5947,7 @@ export default function App() {
               <StoreLibraryView
                 key={libraryProfileKey}
                 profileId={activeProfileId}
+                headerActions={galleryHeaderActions}
                 signedOut={authReady && !user}
                 linkComics={linkComicsInAccount}
                 seriesList={allSeries}
@@ -5974,14 +5979,21 @@ export default function App() {
             <MangaGalleryView
               key={libraryProfileKey}
               profileId={activeProfileId}
+              headerActions={galleryHeaderActions}
               user={user}
               isAdmin={isAdmin}
               seriesList={allSeries}
               readerLanguage={settings.readerLanguage}
               studyLanguage={studyLanguage}
-              studyLevel={studyPlan.level}
               libraryLayout={appearance.libraryLayout}
               activeSeriesSlug={activeSeries?.series_slug ?? ''}
+              activeChapterId={autoBookmark?.chapterId}
+              activePanelNumber={autoBookmark?.panelNumber}
+              activeChapterPanelCount={
+                autoBookmark
+                  ? allChapterSummaries.find((c) => c.chapter_id === autoBookmark.chapterId)?.panel_count
+                  : undefined
+              }
               activePlace={
                 autoBookmark &&
                 [
