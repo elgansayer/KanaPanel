@@ -470,6 +470,26 @@ async function walk(language) {
   await tab.getByTestId('account-btn').click();
   await look('account-menu');
   await tab.getByTestId('open-account').click();
+  const accountLegal = tab.getByTestId('account-legal-modal');
+  await accountLegal.getByRole('tab', { name: messages.Acknowledgements, exact: true }).click();
+  const acknowledgements = accountLegal.getByTestId('pronunciation-acknowledgements');
+  await acknowledgements.getByRole('heading', { name: 'Pronunciation acknowledgements', exact: true }).waitFor();
+  assert.deepEqual(await acknowledgements.evaluate((section) => [
+    section.closest('[lang]')?.lang, section.closest('[dir]')?.dir,
+  ]), ['en', 'ltr']);
+  for (const [name, project, licenseLabel, file] of [
+    ['Uros O. (Kanjium)', 'mifunetoshiro/kanjium', 'CC BY-SA 4.0', 'kanjium-LICENSE.txt'],
+    ['Carnegie Mellon University (CMUdict)', 'cmusphinx/cmudict', 'CMUdict license', 'cmudict-LICENSE.txt'],
+  ]) {
+    const source = acknowledgements.getByRole('link', { name, exact: true });
+    const license = acknowledgements.getByRole('link', { name: licenseLabel, exact: true });
+    await source.waitFor();
+    await license.waitFor();
+    assert.ok((await source.getAttribute('href')).startsWith(`https://github.com/${project}/tree/`));
+    assert.equal(await license.getAttribute('href'), `/licenses/${file}`);
+  }
+  await look('pronunciation-acknowledgements');
+  await accountLegal.getByTestId('account-legal-tab-account').click();
   await tab.getByTestId('start-delete-account-btn').click();
   await look('account');
   await close();
@@ -545,22 +565,16 @@ async function changeLetters() {
         const inlineGuide = tab.getByTestId('pronunciation-guide-inline');
         const pitch = inlineGuide.locator('polyline').first();
         assert.equal(await pitch.getAttribute('stroke-width'), '5');
-        assert.equal(await inlineGuide.getByText(/Kanjium/).count(), 0);
+        assert.equal(await inlineGuide.getByText(/Kanjium|Uros O\./).count(), 0);
+        assert.equal(await inlineGuide.locator('a[href*="kanjium"]').count(), 0);
         assert.equal(await tab.getByTestId('dialogue-romaji').count(), 0);
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
         const guide = tab.getByTestId('pronunciation-guide');
         await guide.getByText('Tokyo pitch accent', { exact: true }).waitFor();
-        const summary = guide.locator('summary').filter({ hasText: /^Credits$/ });
-        const credits = summary.locator('..');
-        assert.equal(await credits.getAttribute('open'), null);
-        await summary.press('Enter');
-        const source = credits.getByRole('link', { name: 'Uros O. (Kanjium)' });
-        const license = credits.getByRole('link', { name: 'CC BY-SA 4.0' });
-        await source.waitFor();
-        await license.waitFor();
-        assert.match(await source.getAttribute('href'), /^https:\/\/github\.com\/mifunetoshiro\/kanjium\/tree\//);
-        assert.equal(await license.getAttribute('href'), '/licenses/kanjium-LICENSE.txt');
+        const inspection = tab.getByRole('dialog');
+        assert.equal(await inspection.getByText(/Kanjium|Uros O\.|^Credits$/).count(), 0);
+        assert.equal(await inspection.locator('a[href*="kanjium"]').count(), 0);
         assert.equal(await tab.getByTestId('inspect-romaji').count(), 0);
         await tab.keyboard.press('Escape');
       }

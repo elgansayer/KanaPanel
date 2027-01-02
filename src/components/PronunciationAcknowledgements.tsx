@@ -1,9 +1,8 @@
 import { EnglishText } from '../i18n/EnglishText';
-import { t } from '../i18n/messages';
 
 export function PronunciationAcknowledgements() {
   return (
-    <EnglishText label={t('Acknowledgements')}>
+    <EnglishText>
       <section data-testid="pronunciation-acknowledgements" className="space-y-4">
         <h3 className="text-base font-bold">Pronunciation acknowledgements</h3>
         <ul role="list" className="space-y-4">
