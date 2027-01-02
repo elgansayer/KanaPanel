@@ -1,22 +1,8 @@
 import { createWorker } from 'tesseract.js';
-import { languageCodes, ocrModelForLanguage } from './localOcrLanguages';
+import { ocrModelForLanguage } from './localOcrLanguages';
+import type { LocalOcrBox, LocalOcrPage } from './localOcrTypes';
 
-export { languageCodes };
-
-
-export interface LocalOcrBox {
-  text: string;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  confidence?: number;
-}
-
-export interface LocalOcrPage {
-  text: string;
-  boxes: LocalOcrBox[];
-}
+export type { LocalOcrBox, LocalOcrPage };
 
 export interface LocalOcrOptions {
   signal?: AbortSignal;
@@ -73,8 +59,4 @@ export async function recognizeBrowserPages(
   } finally {
     if (ownsWorker) await worker.terminate();
   }
-}
-
-export function browserOcrSupports(language: string): boolean {
-  return Boolean(language.trim()) && Boolean(ocrModelForLanguage(language));
 }

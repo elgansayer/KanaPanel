@@ -1,7 +1,8 @@
 import { t } from '../i18n/messages';
 import { recognizeNativeLocalPage, supportsNativeLocalOcr } from '../native/localOcr';
 import type { CloudQuotaStatus } from '../types/reader';
-import { createBrowserOcrWorker, recognizeBrowserPages, type LocalOcrPage } from './browserLocalOcr';
+import { createBrowserOcrWorker, recognizeBrowserPages } from './browserLocalOcr';
+import type { LocalOcrPage } from './localOcrTypes';
 import { runConversion, type ConversionProgress } from './conversionClient';
 import { buildLocalOcrChapter } from './localOcrChapter';
 import { applyContextualCorrections, contextualLocalCorrections, mergeAiFallbackPage, retryBrowserLocalRegions, uncertainLocalBoxes } from './localOcrRetry';

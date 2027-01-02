@@ -36,6 +36,9 @@ export const languageCodes: Record<string, string> = Object.fromEntries(
   ALL_LANGUAGES.map((code) => [code, DIRECT_LANGUAGE_CODES[code] ?? scriptModel(code)])
 );
 
+/** Stable display order for the language picker. */
+export const OCR_LANGUAGES: readonly string[] = Object.freeze(Object.keys(languageCodes));
+
 export function ocrModelForLanguage(language: string): string {
   return languageCodes[language] ??
     languageCodes[language.toLowerCase()] ??
