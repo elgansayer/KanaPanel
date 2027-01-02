@@ -47,6 +47,7 @@ import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type Serve
 import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
 import { parseLocalReprocessChapters } from './src/utils/reprocessLocal.ts';
 import { writeFileAtomic } from './src/utils/atomicWrite.ts';
+import { keepUnreplacedPanels } from './src/utils/reprocessPanels.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -5400,8 +5401,7 @@ async function startServer() {
               aiResults = results;
               if (modelCalls > 0) aiUsed = true;
             }
-            const outputPanels = oldPanels.filter((_, index) =>
-              ![...wholePages.values()].some((group) => group.replaces.includes(index)));
+            const outputPanels = keepUnreplacedPanels(oldPanels, wholePages.values());
             let anyAiSplit = false;
             let anyGutter = false;
             for (const [url, info] of wholePages) {
