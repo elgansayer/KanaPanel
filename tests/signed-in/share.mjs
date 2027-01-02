@@ -201,6 +201,14 @@ const comics = async (tab) => {
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await closeComicFilters(tab);
 };
+/** The Library shows comics other readers shared; the reader's own comics stay in My comics. */
+const library = async (tab) => {
+  await tab.goto(`${site}/app/library`);
+  await tab.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+  await openComicFilters(tab);
+  await tab.getByTestId('comic-language-picker').selectOption('*');
+  await closeComicFilters(tab);
+};
 const shareBox = (tab) => tab.getByRole('checkbox', { name: /^Share with other readers/ });
 const more = (tab, title) => tab.getByRole('button', { name: 'More about ' + title, exact: true }).first();
 async function upload(tab, file, share) {
@@ -347,8 +355,10 @@ try {
   step('the share box is empty for each upload, also after a shared one');
 
   await comics(other);
+  assert.equal(await other.getByText(sharedTitle).count(), 0, 'another reader’s My comics does not hold my shared comic');
+  await library(other);
   // Shared comics arrive together, so a second one would be there too
-  const sharedRegion = other.getByRole('region', { name: 'Shared by other readers' });
+  const sharedRegion = other.getByTestId('community-comics');
   await sharedRegion.getByText(sharedTitle).first().waitFor();
   assert.equal(await other.getByText('Private Cat').count(), 0, 'nobody else sees a comic that is not shared');
   step('another reader sees the shared comic and not the private one');
@@ -356,7 +366,7 @@ try {
   // Open and prepare an append on a second device before the first device edits this comic.
   const { tab: stale } = await open('writer');
   await comics(stale);
-  await more(stale, sharedTitle).waitFor();
+  await more(stale, 'Private Cat').waitFor();
   await stale.getByTestId('open-upload-pipeline-btn').click();
   await stale.getByLabel('Choose comic files').setInputFiles(await comic('shared-cat', sharedTitle, 2));
   await stale.getByTestId('upload-submit-btn').waitFor();
@@ -430,7 +440,7 @@ try {
   await stale.getByRole('button', { name: 'Add as chapter 2', exact: true }).click();
   await stale.getByTestId('upload-pipeline-modal').waitFor({ state: 'detached' });
 
-  await comics(other);
+  await library(other);
   await more(other, sharedTitle + ' edited').waitFor();
   await openComicFilters(other);
   await other.getByTestId('comic-tag-picker').selectOption('cats');
