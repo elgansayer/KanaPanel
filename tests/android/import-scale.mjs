@@ -25,8 +25,9 @@ export async function exercise(page, count) {
     let last = performance.now();
     let phaseChanged = false;
     const phases = Object.fromEntries(['fixture', 'injecting', 'identifying', 'reviewing', 'saving', 'transition']
-      .map(name => [name, { ticks: 0, maxGapMs: 0, maxGapEndedAt: 0 }]));
-    const beat = window.beat = { phase: 'fixture', phases, ticks: 0, maxGapMs: 0, maxGapEndedAt: 0, maxGapPhase: '' };
+      .map(name => [name, { ticks: 0, maxGapMs: 0, maxGapEndedAt: 0, gapsMs: [] }]));
+    const worstGaps = [];
+    const beat = window.beat = { phase: 'fixture', phases, worstGaps, ticks: 0, maxGapMs: 0, maxGapEndedAt: 0, maxGapPhase: '' };
     window.setScalePhase = phase => {
       if (phase === beat.phase) return;
       beat.phase = phase;
@@ -34,11 +35,16 @@ export async function exercise(page, count) {
     };
     window.timer = setInterval(() => {
       const now = performance.now();
+      const endedAt = Date.now();
       const gap = now - last;
       const phaseName = phaseChanged ? 'transition' : beat.phase;
       const phase = phases[phaseName];
-      if (gap > beat.maxGapMs) Object.assign(beat, { maxGapMs: gap, maxGapEndedAt: Date.now(), maxGapPhase: phaseName });
-      if (gap > phase.maxGapMs) Object.assign(phase, { maxGapMs: gap, maxGapEndedAt: Date.now() });
+      phase.gapsMs.push(Number(gap.toFixed(2)));
+      if (gap > 100) {
+        worstGaps.push({ gapMs: Number(gap.toFixed(2)), endedAt, phase: phaseName });
+      }
+      if (gap > beat.maxGapMs) Object.assign(beat, { maxGapMs: gap, maxGapEndedAt: endedAt, maxGapPhase: phaseName });
+      if (gap > phase.maxGapMs) Object.assign(phase, { maxGapMs: gap, maxGapEndedAt: endedAt });
       last = now;
       phaseChanged = false;
       beat.ticks++;
@@ -102,12 +108,36 @@ export async function exercise(page, count) {
     console.error((await queue.textContent({ timeout: 2000 }).catch(() => '')).slice(0, 850));
     throw error;
   } finally {
-    console.log({ elapsedMs: performance.now() - start, heartbeat: await page.evaluate(() => {
+    const rawBeat = await page.evaluate(() => {
       clearInterval(window.timer);
       window.scalePauseObserver.disconnect();
       delete window.setScalePhase;
       return window.beat;
-    }).catch(() => null) });
+    }).catch(() => null);
+    const percentile = (sorted, p) => sorted.length ? sorted[Math.max(0, Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1))] : 0;
+    const timing = rawBeat ? {
+      elapsedMs: Number((performance.now() - start).toFixed(2)),
+      ticks: rawBeat.ticks,
+      maxGapMs: Number(rawBeat.maxGapMs.toFixed(2)),
+      maxGapPhase: rawBeat.maxGapPhase,
+      phases: Object.fromEntries(Object.entries(rawBeat.phases).map(([name, info]) => {
+        const sorted = [...info.gapsMs].sort((a, b) => a - b);
+        return [name, {
+          ticks: info.ticks,
+          over100msCount: sorted.filter(g => g > 100).length,
+          p50Ms: percentile(sorted, 0.5),
+          p95Ms: percentile(sorted, 0.95),
+          p99Ms: percentile(sorted, 0.99),
+          maxGapMs: Number(info.maxGapMs.toFixed(2)),
+          maxGapEndedAt: info.maxGapEndedAt,
+        }];
+      })),
+      topGaps: [...rawBeat.worstGaps].sort((a, b) => b.gapMs - a.gapMs).slice(0, 20),
+    } : null;
+    if (timing && globalThis.__scaleEvidenceDir) {
+      fs.writeFileSync(path.join(globalThis.__scaleEvidenceDir, 'timing.json'), JSON.stringify(timing, null, 2) + '\n');
+    }
+    console.log(JSON.stringify(timing));
   }
 }
 
@@ -220,6 +250,7 @@ exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
       checkSpace(home);
       measure();
     }, 3000);
+    globalThis.__scaleEvidenceDir = evidence;
     await exercise(page, count);
     clearInterval(timer);
     measure();
