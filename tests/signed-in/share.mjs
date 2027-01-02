@@ -332,6 +332,7 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
+  await comics(writer);
   await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
