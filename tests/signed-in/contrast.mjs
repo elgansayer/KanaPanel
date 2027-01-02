@@ -5,7 +5,7 @@
 //
 // The black-and-white comic is added to the copy of the gallery that `run.sh` makes, so this script
 // must never run in the repository itself.
-import { openComicFilters, showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -129,7 +129,8 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 /** Opens a comic through its guide and confirms the guide reaches the reader. */
 async function openComic(tab, comic) {
   const { slug } = comic;
-  await tab.goto(`${site}/app/comics`);
+  await tab.goto(`${site}/app/library`);
+  await showFreeComics(tab);
   await openComicFilters(tab);
   // The list of free comics is paged, so the comic is looked for by name.
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill(comic.search);
@@ -137,7 +138,7 @@ async function openComic(tab, comic) {
   // Show every language first, so Japanese is always one of the choices.
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
-  await showFreeComics(tab);
+  await closeComicFilters(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').waitFor();
   await tab.getByTestId('gallery-guide-read').click();

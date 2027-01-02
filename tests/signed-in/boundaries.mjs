@@ -1,5 +1,5 @@
 // Run with npm run test:signed-in boundaries.
-import { openComicFilters, showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -44,14 +44,15 @@ async function openChapter(storageState) {
   await account.waitFor();
   const improve = tab.getByTestId('improve-no');
   if (await improve.isVisible()) await improve.click();
-  await tab.goto(`${site}/app/comics`);
+  await tab.goto(`${site}/app/library`);
+  await showFreeComics(tab);
   await openComicFilters(tab);
   const languages = tab.getByTestId('comic-language-picker');
   if (await languages.locator('option[value="*"]').count()) await languages.selectOption('*');
   await languages.selectOption('ja');
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
     .fill(gallery.find((comic) => comic.slug === slug).english);
-  await showFreeComics(tab);
+  await closeComicFilters(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await line(tab).waitFor();
