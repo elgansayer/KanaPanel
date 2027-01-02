@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyContextualCorrections, contextualLocalCorrections, mergeAiFallbackPage, uncertainLocalBoxes } from './localOcrRetry';
-import type { LocalOcrPage } from './browserLocalOcr';
+import type { LocalOcrPage } from './localOcrTypes';
 
 test('local retry selects only low-confidence boxes with usable geometry and caps work per page', () => {
   const page: LocalOcrPage = {

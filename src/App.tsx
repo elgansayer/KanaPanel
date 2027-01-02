@@ -294,7 +294,7 @@ import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslat
 import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
 import { defaultLocalOcrOptions, recognizeImportPages, type LocalOcrOptions } from './utils/localOcrImport';
-import { languageCodes } from './utils/browserLocalOcr';
+import { languageCodes } from './utils/localOcrLanguages';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream, PanelSpreadRow, type PanelStreamHandle } from './components/PanelStream';

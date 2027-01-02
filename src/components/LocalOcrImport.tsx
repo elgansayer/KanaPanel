@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { menuLanguageName } from '../i18n/languageNames';
 import { t } from '../i18n/messages';
 import { supportsNativeLocalOcr } from '../native/localOcr';
-import { languageCodes, type LocalOcrPage } from '../utils/browserLocalOcr';
+import { OCR_LANGUAGES } from '../utils/localOcrLanguages';
+import type { LocalOcrPage } from '../utils/localOcrTypes';
 import { defaultLocalOcrOptions, type LocalOcrOptions } from '../utils/localOcrImport';
 import { Button, Select } from '../ui/components';
 
@@ -28,7 +29,7 @@ export function LocalOcrFields({ value, onChange, nativeOnly, allowFallback }: {
   nativeOnly?: boolean;
   allowFallback?: boolean;
 }) {
-  const choices = Object.keys(languageCodes).filter((language) => !nativeOnly || supportsNativeLocalOcr(language));
+  const choices = OCR_LANGUAGES.filter((language) => !nativeOnly || supportsNativeLocalOcr(language));
   return (
     <section className="space-y-3 rounded-xl border p-3" data-testid="local-ocr-notice" style={{ borderColor: 'var(--reader-border)' }}>
       <p>{nativeOnly

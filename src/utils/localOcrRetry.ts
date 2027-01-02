@@ -1,4 +1,5 @@
-import { createBrowserOcrWorker, type LocalOcrBox, type LocalOcrOptions, type LocalOcrPage } from './browserLocalOcr';
+import { createBrowserOcrWorker, type LocalOcrOptions } from './browserLocalOcr';
+import type { LocalOcrBox, LocalOcrPage } from './localOcrTypes';
 
 const LOW_CONFIDENCE = 65;
 const MAX_REGIONS_PER_PAGE = 8;

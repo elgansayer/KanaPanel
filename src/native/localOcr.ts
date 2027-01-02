@@ -1,18 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
-
-export interface LocalOcrBox {
-  text: string;
-  /** Normalized coordinates, measured from the top-left corner. */
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
-
-export interface LocalOcrPage {
-  text: string;
-  boxes: LocalOcrBox[];
-}
+import type { LocalOcrPage } from '../utils/localOcrTypes';
 
 interface LocalOcrPlugin {
   recognize(options: { image: string; language: string }): Promise<LocalOcrPage>;
@@ -33,19 +20,6 @@ export async function recognizeNativeLocalPage(file: File, language: string): Pr
   if (!supportsNativeLocalOcr(language)) throw new Error('Native OCR is unavailable for this language on this device.');
   const image = await readDataUrl(file);
   return NativeLocalOcr.recognize({ image, language });
-}
-
-export async function recognizeNativeLocalPages(
-  files: File[],
-  language: string,
-  options: { signal?: AbortSignal } = {},
-): Promise<LocalOcrPage[]> {
-  const pages: LocalOcrPage[] = [];
-  for (const file of files) {
-    if (options.signal?.aborted) throw new DOMException('OCR was cancelled.', 'AbortError');
-    pages.push(await recognizeNativeLocalPage(file, language));
-  }
-  return pages;
 }
 
 function readDataUrl(file: File): Promise<string> {
