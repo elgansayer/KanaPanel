@@ -44,6 +44,7 @@ import {
 } from './src/utils/panelSplitter.ts';
 import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
 import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
+import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -5259,16 +5260,18 @@ async function startServer() {
       return;
     }
     const canUseAi = Boolean(getGeminiClient());
-    if (mode === 'ai' && !canUseAi) {
-      res.status(503).json({ error: 'AI conversion is not available at the moment. Please try again shortly.' });
-      return;
-    }
-    const needsReservation = mode === 'ai' || (mode === 'smart' && allowAiHelp && canUseAi);
+    const needsReservation = needsReprocessReservation(mode, allowAiHelp, canUseAi);
     const reservation = needsReservation ? cloudCreditLedger.reserveCredit(user.accountId, isAdmin) : null;
-    if (reservation?.ok === false) {
-      res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
+    const aiPlan = resolveReprocessAi(mode, allowAiHelp, canUseAi, reservation?.ok ?? null);
+    if (aiPlan.rejected) {
+      if (reservation?.ok === false) {
+        res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
+      } else {
+        res.status(503).json({ error: 'AI conversion is not available at the moment. Please try again shortly.' });
+      }
       return;
     }
+    const aiAvailable = aiPlan.aiAvailable;
     const job: UploadReprocessJob = {
       seriesSlug,
       status: 'running',
@@ -5370,13 +5373,15 @@ async function startServer() {
             try {
               localMap = await localWorker.recognize(localInputs);
             } catch (localErr) {
-              if (mode === 'local') throw localErr;
+              if (mode === 'local' || !aiAvailable) {
+                throw new Error('Text recognition is not available on this server.');
+              }
               localMap = new Map();
             }
           }
           const needsAiFor = (itemKey: string) => {
-            if (mode === 'ai') return true;
-            if (mode !== 'smart' || !allowAiHelp || !canUseAi) return false;
+            if (mode === 'ai') return aiAvailable;
+            if (mode !== 'smart' || !allowAiHelp || !aiAvailable) return false;
             const lines = localMap.get(itemKey);
             return !lines || lines.length === 0 || lines.some((line) => line.confidence < 65);
           };
