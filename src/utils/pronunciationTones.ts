@@ -94,17 +94,28 @@ const vietnameseTonesByMark: Record<string, PronunciationUnit> = {
   '\u0323': { text: '', tone: 'nặng', contour: [2, 0], voice: 'glottalized' },
 };
 
-// Vietnamese writing marks the lexical tone of each space-separated syllable. Retain a
-// Northern citation contour and distinguish glottalized tones with an explicit annotation.
-export function vietnameseTones(text: string): PronunciationUnit[] | undefined {
+const vietnameseSouthernContours: Record<string, PronunciationUnit> = {
+  '': { text: '', tone: 'ngang', contour: [3] },
+  '\u0300': { text: '', tone: 'huyền', contour: [2, 1] },
+  '\u0301': { text: '', tone: 'sắc', contour: [2, 4] },
+  '\u0309': { text: '', tone: 'hỏi', contour: [2, 1, 3] },
+  '\u0303': { text: '', tone: 'ngã', contour: [2, 1, 3] },
+  '\u0323': { text: '', tone: 'nặng', contour: [1, 2] },
+};
+
+// Vietnamese writing marks the lexical tone of each space-separated syllable. Defaults to
+// Northern (Hanoi) citation contours; Southern (Ho Chi Minh City) merges hỏi/ngã without
+// Hanoi glottalization (Kirby 2011; Brunelle 2009).
+export function vietnameseTones(text: string, dialect: 'hanoi' | 'saigon' = 'hanoi'): PronunciationUnit[] | undefined {
+  const table = dialect === 'saigon' ? vietnameseSouthernContours : vietnameseTonesByMark;
   const syllables = text.split(/\s+/u);
   const units: PronunciationUnit[] = [];
   for (const syllable of syllables) {
     const normalized = syllable.toLowerCase().normalize('NFD');
-    const marks = [...normalized].filter(character => character && character in vietnameseTonesByMark);
+    const marks = [...normalized].filter(character => character && character in table);
     const plain = normalized.replace(/[\u0300\u0301\u0303\u0309\u0323]/gu, '').normalize('NFC');
     if (marks.length > 1 || !/^(?:ngh|ng|gh|ch|gi|kh|nh|ph|qu|th|tr|[bcdđghklmnpqrtvx])?[aăâeêioôơuưy]+(?:ch|nh|ng|[cmnpt])?$/u.test(plain)) return;
-    const tone = vietnameseTonesByMark[marks[0] ?? ''];
+    const tone = table[marks[0] ?? ''];
     const checked = /(?:[cpt]|ch)$/u.test(plain);
     if (checked && tone.tone !== 'sắc' && tone.tone !== 'nặng') return;
     units.push({ ...tone, text: syllable, ...(checked && { voice: undefined }) });
@@ -131,10 +142,12 @@ const thaiToneAfterMark: Record<string, string[]> = {
 // lexical cases with implicit vowels, silent letters or ambiguous syllable boundaries need
 // a dictionary rather than a guess about which consonant determines tone.
 export function thaiTone(text: string): PronunciationUnit | undefined {
-  const shape = /^([เแโใไ]?)(ห[งญนมยรลว]|[ก-ฮ])([ะาำัิีึืุูอ]?[่้๊๋]?[ะาำ]?[ก-ฮ]?)$/u.exec(text);
+  const shape = /^([เแโใไ]?)(อย|ห[งญนมยรลว]|[ก-ฮ])([ะาำัิีึืุูอ]?[่้๊๋]?[ะาำ]?[ก-ฮ]?)$/u.exec(text);
   if (!shape) return;
   const [, leadingVowel, onset, tail] = shape;
-  const consonantClass = Object.keys(thaiClasses).find(group => thaiClasses[group].includes(onset[0]));
+  const consonantClass = onset === 'อย'
+    ? 'mid'
+    : Object.keys(thaiClasses).find(group => thaiClasses[group].includes(onset[0]));
   if (!consonantClass) return;
   const mark = /[่้๊๋]/u.exec(tail)?.[0];
   const ending = tail.replace(/[่้๊๋]/gu, '');

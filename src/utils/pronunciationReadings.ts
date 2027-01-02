@@ -95,8 +95,116 @@ const koreanExamples: Record<string, string> = {
   굳이: '구지', 놓고: '노코', 좋다: '조타', 학교: '학꾜', 합리: '함니', 설날: '설랄',
 };
 
+const HANGUL_BASE = 0xac00;
+const HANGUL_END = 0xd7a3;
+const INITIALS = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+const MEDIALS = 'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ';
+const FINALS = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+
+const COMPLEX_FINALS = new Set(['ㄳ', 'ㄵ', 'ㄶ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅄ']);
+const CODA_NEUTRAL: Record<string, string> = {
+  ㄲ: 'ㄱ', ㅋ: 'ㄱ',
+  ㅅ: 'ㄷ', ㅆ: 'ㄷ', ㅈ: 'ㄷ', ㅊ: 'ㄷ', ㅌ: 'ㄷ', ㅎ: 'ㄷ',
+  ㅍ: 'ㅂ',
+};
+const NASALIZE: Record<string, string> = { ㄱ: 'ㅇ', ㄷ: 'ㄴ', ㅂ: 'ㅁ' };
+const ASPIRATE: Record<string, string> = { ㄱ: 'ㅋ', ㄷ: 'ㅌ', ㅂ: 'ㅍ', ㅈ: 'ㅊ' };
+
+interface HangulSyllable { cho: number; jung: number; jong: number }
+
+function decomposeHangul(char: string): HangulSyllable | undefined {
+  const code = char.charCodeAt(0);
+  if (code < HANGUL_BASE || code > HANGUL_END) return undefined;
+  const idx = code - HANGUL_BASE;
+  const cho = Math.floor(idx / (21 * 28));
+  const jung = Math.floor((idx % (21 * 28)) / 28);
+  const jong = idx % 28;
+  return { cho, jung, jong };
+}
+
+function composeHangul(s: HangulSyllable): string {
+  return String.fromCharCode(HANGUL_BASE + s.cho * 21 * 28 + s.jung * 28 + s.jong);
+}
+
+/**
+ * Narrow, deterministic Standard Korean Pronunciation Rules (NIKL) for unambiguous boundaries:
+ * coda neutralization, ㅎ aspiration, obstruent nasalization, liquidization (ㄴ/ㄹ), and palatalization (ㄷ/ㅌ + 이).
+ * Refuses complex double codas, vowel-initial liaison (needs morphology for tensification/saisiot),
+ * and ambiguous compound tensification.
+ */
+function applyStandardKoreanRules(word: string): string | undefined {
+  if (word.length < 2) return undefined;
+  const syllables: HangulSyllable[] = [];
+  for (const ch of word) {
+    const s = decomposeHangul(ch);
+    if (!s) return undefined;
+    if (COMPLEX_FINALS.has(FINALS[s.jong])) return undefined;
+    syllables.push(s);
+  }
+  const initialIndex = (jamo: string) => INITIALS.indexOf(jamo);
+  const finalIndex = (jamo: string) => FINALS.indexOf(jamo);
+  let changed = false;
+
+  for (let i = 0; i < syllables.length - 1; i += 1) {
+    const cur = syllables[i];
+    const next = syllables[i + 1];
+    const rawCoda = FINALS[cur.jong];
+    if (!rawCoda) continue;
+    const onset = INITIALS[next.cho];
+
+    // Skip vowel-initial liaison except unambiguous palatalization (ㄷ/ㅌ + 이).
+    if (onset === 'ㅇ') {
+      if ((rawCoda === 'ㄷ' || rawCoda === 'ㅌ') && MEDIALS[next.jung] === 'ㅣ') {
+        cur.jong = 0;
+        next.cho = initialIndex(rawCoda === 'ㄷ' ? 'ㅈ' : 'ㅊ');
+        changed = true;
+        continue;
+      }
+      return undefined;
+    }
+
+    // ㅎ aspiration: ㄱ/ㄷ/ㅂ/ㅈ + ㅎ or ㅎ + ㄱ/ㄷ/ㅈ.
+    // NIKL Rule 17: ㄷ/ㅌ + 히 aspirates to 티 and then palatalizes to 치 (e.g. 닫히다 → 다치다).
+    const neutral = CODA_NEUTRAL[rawCoda] ?? rawCoda;
+    if (onset === 'ㅎ' && neutral in ASPIRATE) {
+      cur.jong = 0;
+      const aspirated = neutral === 'ㄷ' && MEDIALS[next.jung] === 'ㅣ' ? 'ㅊ' : ASPIRATE[neutral];
+      next.cho = initialIndex(aspirated);
+      changed = true;
+      continue;
+    }
+    if (rawCoda === 'ㅎ' && onset in ASPIRATE && onset !== 'ㅂ') {
+      cur.jong = 0;
+      next.cho = initialIndex(ASPIRATE[onset]);
+      changed = true;
+      continue;
+    }
+
+    // Liquidization: ㄴ + ㄹ -> ㄹ + ㄹ, ㄹ + ㄴ -> ㄹ + ㄹ.
+    if ((neutral === 'ㄴ' && onset === 'ㄹ') || (neutral === 'ㄹ' && onset === 'ㄴ')) {
+      cur.jong = finalIndex('ㄹ');
+      next.cho = initialIndex('ㄹ');
+      changed = true;
+      continue;
+    }
+
+    // Obstruent nasalization: ㄱ/ㄷ/ㅂ + ㄴ/ㅁ -> ㅇ/ㄴ/ㅁ + ㄴ/ㅁ.
+    if (neutral in NASALIZE && (onset === 'ㄴ' || onset === 'ㅁ')) {
+      cur.jong = finalIndex(NASALIZE[neutral]);
+      changed = true;
+      continue;
+    }
+
+    // Skip obstruent+obstruent boundaries where compound tensification can be lexical.
+    if (neutral in NASALIZE && /[ㄱㄷㅂㅅㅈ]/.test(onset)) return undefined;
+  }
+
+  return changed ? syllables.map(composeHangul).join('') : undefined;
+}
+
 export function koreanReading(text: string): PronunciationUnit[] | undefined {
   const key = text.normalize('NFC');
   const known = Object.hasOwn(koreanExamples, key) ? koreanExamples[key] : undefined;
-  return known ? [...known].map(character => ({ text: character })) : undefined;
+  const result = known ?? applyStandardKoreanRules(key);
+  return result ? [...result].map(character => ({ text: character })) : undefined;
 }

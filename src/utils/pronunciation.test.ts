@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { hasPitchOrToneGuide, hasPronunciationGuide, pronunciationGuide, type PronunciationInput } from './pronunciation';
 import { englishStress, japaneseMora, japanesePitch, parseEnglishLexicon, parseJapaneseLexicon } from './pronunciationLexicon';
+import { vietnameseTones } from './pronunciationTones';
 
 const units = (input: PronunciationInput) => pronunciationGuide(input)?.patterns[0].units;
 const data = (name: string) => readFileSync(new URL(`../data/pronunciation/${name}.txt`, import.meta.url), 'utf8');
@@ -62,11 +63,20 @@ test('derives numbered Jyutping and rejects missing tones', () => {
 test('provides Thai and Hanoi Vietnamese lexical tone guides', () => {
   assert.deepEqual(units({ lang: 'th', text: 'สวัสดี' })?.map(unit => unit.tone), ['low', 'low', 'mid']);
   assert.deepEqual(units({ lang: 'th', text: 'ภาษา' })?.map(unit => unit.tone), ['mid', 'rising']);
+  assert.deepEqual(units({ lang: 'th', text: 'อย่า' })?.map(unit => unit.tone), ['low']);
+  assert.deepEqual(units({ lang: 'th', text: 'อยู่' })?.map(unit => unit.tone), ['low']);
+  assert.deepEqual(units({ lang: 'th', text: 'หมา' })?.map(unit => unit.tone), ['rising']);
+  assert.deepEqual(units({ lang: 'th', text: 'หนี' })?.map(unit => unit.tone), ['rising']);
   assert.equal(units({ lang: 'th', text: 'กลุ่ม' }), undefined);
   assert.equal(units({ lang: 'vi', text: 'mã' })?.[0].voice, 'glottalized');
   assert.equal(units({ lang: 'vi', text: 'mạ' })?.[0].tone, 'nặng');
   assert.equal(units({ lang: 'vi', text: 'đẹp' })?.[0].voice, undefined);
   assert.equal(units({ lang: 'vi', text: 'hello' }), undefined);
+  // Southern (Ho Chi Minh City) citation contours merge hỏi and ngã without Hanoi glottalization.
+  const saigonHoi = vietnameseTones('hỏi', 'saigon')?.[0];
+  const saigonNga = vietnameseTones('ngã', 'saigon')?.[0];
+  assert.deepEqual(saigonHoi?.contour, saigonNga?.contour);
+  assert.equal(saigonNga?.voice, undefined);
 });
 
 test('Spanish and Russian show stress from writing or a matched marked reading', () => {
@@ -85,7 +95,14 @@ test('shows Arabic vowel lengths and verified Korean sound changes independently
     .map(unit => [unit.sound, unit.vowelLength]), [['i', 'short'], ['ā', 'long']]);
   assert.equal(units({ lang: 'ar', text: 'كتاب', romanization: 'kitāb' }), undefined);
   assert.equal(units({ lang: 'ko', text: '국물' })?.map(unit => unit.text).join(''), '궁물');
+  assert.equal(units({ lang: 'ko', text: '학년' })?.map(unit => unit.text).join(''), '항년');
+  assert.equal(units({ lang: 'ko', text: '박물관' })?.map(unit => unit.text).join(''), '방물관');
+  assert.equal(units({ lang: 'ko', text: '한라산' })?.map(unit => unit.text).join(''), '할라산');
+  assert.equal(units({ lang: 'ko', text: '먹는' })?.map(unit => unit.text).join(''), '멍는');
+  assert.equal(units({ lang: 'ko', text: '입학' })?.map(unit => unit.text).join(''), '이팍');
+  assert.equal(units({ lang: 'ko', text: '닫히다' })?.map(unit => unit.text).join(''), '다치다');
   assert.equal(units({ lang: 'ko', text: '없어요' }), undefined);
+  assert.equal(units({ lang: 'ko', text: '없는' }), undefined);
 });
 
 test('never concatenates lexical tones into sentence intonation', () => {
