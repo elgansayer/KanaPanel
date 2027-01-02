@@ -1,4 +1,4 @@
-export type PanelLabLayoutMode = 'portrait' | 'landscape-compact' | 'landscape-wide';
+export type PanelLabLayoutMode = 'portrait' | 'landscape';
 
 export interface TapPoint {
   time: number;
@@ -7,23 +7,14 @@ export interface TapPoint {
 }
 
 export function resolvePanelLabLayout(viewport: { width: number; height: number }): PanelLabLayoutMode {
-  if (viewport.width >= 768 && viewport.width > viewport.height && viewport.height >= 560) {
-    return 'landscape-wide';
-  }
-  if (viewport.width > viewport.height && viewport.width >= 560 && viewport.height < 560) {
-    return 'landscape-compact';
+  if (viewport.width > viewport.height && viewport.width >= 600) {
+    return 'landscape';
   }
   return 'portrait';
 }
 
-export function landscapeStudyPaneWidth(
-  viewportWidth: number,
-  mode: 'landscape-compact' | 'landscape-wide'
-): number {
-  if (mode === 'landscape-compact') {
-    return Math.round(Math.min(360, Math.max(240, viewportWidth * 0.42)));
-  }
-  return Math.round(Math.min(480, Math.max(320, viewportWidth * 0.4)));
+export function landscapeStudyPaneWidth(viewportWidth: number): number {
+  return Math.round(Math.min(480, Math.max(260, viewportWidth * 0.38)));
 }
 
 export function isDoubleTapHit(

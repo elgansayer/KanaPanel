@@ -9,25 +9,26 @@ import {
   resolvePanelLabLayout,
 } from './panelLabLayout';
 
-test('resolvePanelLabLayout classifies desktop, tablets, landscape phones, and portrait viewports', () => {
-  assert.equal(resolvePanelLabLayout({ width: 1280, height: 800 }), 'landscape-wide');
-  assert.equal(resolvePanelLabLayout({ width: 1024, height: 768 }), 'landscape-wide');
+test('resolvePanelLabLayout classifies landscape and portrait viewports at any height', () => {
+  assert.equal(resolvePanelLabLayout({ width: 1440, height: 520 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 1280, height: 800 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 1024, height: 768 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 844, height: 390 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 667, height: 375 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 600, height: 400 }), 'landscape');
+  assert.equal(resolvePanelLabLayout({ width: 599, height: 400 }), 'portrait');
   assert.equal(resolvePanelLabLayout({ width: 768, height: 1024 }), 'portrait');
-  assert.equal(resolvePanelLabLayout({ width: 844, height: 390 }), 'landscape-compact');
-  assert.equal(resolvePanelLabLayout({ width: 667, height: 375 }), 'landscape-compact');
-  assert.equal(resolvePanelLabLayout({ width: 520, height: 375 }), 'portrait');
   assert.equal(resolvePanelLabLayout({ width: 390, height: 844 }), 'portrait');
   assert.equal(resolvePanelLabLayout({ width: 320, height: 640 }), 'portrait');
 });
 
-test('landscapeStudyPaneWidth clamps compact and wide landscape widths', () => {
-  assert.equal(landscapeStudyPaneWidth(667, 'landscape-compact'), 280);
-  assert.equal(landscapeStudyPaneWidth(560, 'landscape-compact'), 240);
-  assert.equal(landscapeStudyPaneWidth(900, 'landscape-compact'), 360);
-  assert.equal(landscapeStudyPaneWidth(844, 'landscape-compact'), 354);
-  assert.equal(landscapeStudyPaneWidth(1280, 'landscape-wide'), 480);
-  assert.equal(landscapeStudyPaneWidth(1000, 'landscape-wide'), 400);
-  assert.equal(landscapeStudyPaneWidth(768, 'landscape-wide'), 320);
+test('landscapeStudyPaneWidth clamps proportional pane width', () => {
+  assert.equal(landscapeStudyPaneWidth(1440), 480);
+  assert.equal(landscapeStudyPaneWidth(1280), 480);
+  assert.equal(landscapeStudyPaneWidth(1024), 389);
+  assert.equal(landscapeStudyPaneWidth(844), 321);
+  assert.equal(landscapeStudyPaneWidth(667), 260);
+  assert.equal(landscapeStudyPaneWidth(600), 260);
 });
 
 test('isDoubleTapHit enforces both time window and distance radius', () => {

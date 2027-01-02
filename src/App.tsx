@@ -6157,7 +6157,7 @@ export default function App() {
               {/* Chapter Title & Quick Controls Bar */}
               <div
                 inert={labCoversScreen}
-                className={`border-b ${inPanelLab ? 'shrink-0 px-3 sm:px-6 py-1.5 sm:py-2 space-y-2' : 'px-3 sm:px-6 py-2 sm:py-4 space-y-3'}`}
+                className={`border-b ${inPanelLab ? 'shrink-0 px-3 sm:px-6 py-1' : 'px-3 sm:px-6 py-2 sm:py-4 space-y-3'}`}
                 style={{ borderColor: 'var(--reader-border)' }}
               >
                 <ChapterBar

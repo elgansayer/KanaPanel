@@ -554,10 +554,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
   const viewport = useViewportSize();
   const layoutMode = resolvePanelLabLayout(viewport);
-  const isTwoPane = layoutMode !== 'portrait';
-  const isWideLandscape = layoutMode === 'landscape-wide';
-  const isCompactLandscape = layoutMode === 'landscape-compact';
-  const paneWidth = isTwoPane ? landscapeStudyPaneWidth(viewport.width, layoutMode) : undefined;
+  const isTwoPane = layoutMode === 'landscape';
+  const paneWidth = isTwoPane ? landscapeStudyPaneWidth(viewport.width) : undefined;
   const textOpen = selectedDialogueIndex !== null;
 
   /** The reader closed this panel's text, so Next goes to the next panel. */
@@ -1109,24 +1107,19 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       : []),
   ];
 
-  const studyMeta = activeDialogue && selectedDialogueIndex !== null
-    ? [
-        settings.showSpeakerLabels && activeDialogue.speaker_id && t(activeDialogue.speaker_id),
-        activeDialogue.reader_edited && (activeDialogue.reader_added ? t('Added bubble') : t('Edited')),
-        activeDialogues.length > 1 && t('{number} of {total}', { number: selectedDialogueIndex + 1, total: activeDialogues.length }),
-      ]
-        .filter(Boolean)
-        .join(' · ')
-    : '';
   const showTranslateAction = activeDialogue ? !isReadersLanguage(activeLanguage, settings.readerLanguage) : false;
 
+  const toolButton =
+    'min-h-[48px] min-w-[48px] rounded-xl inline-flex items-center justify-center shrink-0 disabled:opacity-35 hover:bg-[var(--reader-surface-elevated)] transition-colors';
+
   const studyActionStrip = activeDialogue && selectedDialogueIndex !== null ? (
-    <div className={`flex flex-wrap items-center gap-1.5 ${isWideLandscape ? 'pt-2 border-t' : 'pt-1.5'}`} style={{ borderColor: 'var(--reader-border)' }}>
+    <div className="shrink-0 px-2 py-1 flex flex-wrap items-center gap-1">
       <Button
         variant="unstyled"
         type="button"
         data-testid="panel-lab-listen-btn"
         aria-label={isPlayingHere ? t('Stop') : t('Listen')}
+        title={isPlayingHere ? t('Stop') : t('Listen')}
         aria-pressed={isPlayingHere}
         onClick={() =>
           onSpeakText({
@@ -1138,8 +1131,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             syncTokens: lineSyncTokens(activeDialogue, settings),
           })
         }
-        className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
-        style={isPlayingHere || isLoadingHere ? accentStyle : plainStyle}
+        className={toolButton}
+        style={isPlayingHere || isLoadingHere ? accentStyle : { color: 'var(--reader-text)' }}
       >
         {isLoadingHere ? (
           <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
@@ -1148,7 +1141,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         ) : (
           <Volume2 className="w-5 h-5 shrink-0" aria-hidden="true" />
         )}
-        {isWideLandscape && <span>{isPlayingHere ? t('Stop') : t('Listen')}</span>}
       </Button>
       {showTranslateAction ? (
         <Button
@@ -1156,12 +1148,12 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           type="button"
           data-testid="panel-lab-translate-btn"
           aria-label={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
+          title={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
           onClick={() => onInspectSentence(activeDialogue)}
-          className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
-          style={activeSentenceSaved ? accentStyle : plainStyle}
+          className={toolButton}
+          style={activeSentenceSaved ? accentStyle : { color: 'var(--reader-text)' }}
         >
           <Languages className="w-5 h-5 shrink-0" aria-hidden="true" />
-          {isWideLandscape && <span>{activeSentenceSaved ? t('Translate (saved)') : t('Translate')}</span>}
         </Button>
       ) : (
         <Button
@@ -1169,12 +1161,12 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           type="button"
           data-testid="panel-lab-save-sentence-btn"
           aria-label={t('Save')}
+          title={t('Save')}
           onClick={() => onInspectSentence(activeDialogue)}
-          className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
-          style={activeSentenceSaved ? accentStyle : plainStyle}
+          className={toolButton}
+          style={activeSentenceSaved ? accentStyle : { color: 'var(--reader-text)' }}
         >
           <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
-          {isWideLandscape && <span>{t('Save')}</span>}
         </Button>
       )}
       <Switch
@@ -1184,8 +1176,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         checked={bubbleCropEnabled}
         indicator={false}
         onChange={onBubbleCropEnabledChange}
-        className={iconButton}
-        style={bubbleCropEnabled ? accentStyle : plainStyle}
+        className={toolButton}
+        style={bubbleCropEnabled ? accentStyle : { color: 'var(--reader-text)' }}
       >
         <ImageIcon className="w-5 h-5" aria-hidden="true" />
       </Switch>
@@ -1194,6 +1186,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         type="button"
         data-testid="panel-lab-copy-btn"
         aria-label={t('Copy')}
+        title={t('Copy')}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
@@ -1202,8 +1195,8 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             setCopyErrorKey(activeSpeechKey);
           }
         }}
-        className={iconButton}
-        style={plainStyle}
+        className={toolButton}
+        style={{ color: 'var(--reader-text)' }}
       >
         <Copy className="w-5 h-5" aria-hidden="true" />
       </IconButton>
@@ -1212,11 +1205,24 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         type="button"
         data-testid="panel-lab-edit-btn"
         aria-label={t('Edit text')}
+        title={t('Edit text')}
         onClick={() => onEditDialogue(activePanel, selectedDialogueIndex)}
-        className={iconButton}
-        style={plainStyle}
+        className={toolButton}
+        style={{ color: 'var(--reader-text)' }}
       >
         <Pencil className="w-5 h-5" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        variant="unstyled"
+        type="button"
+        data-testid="panel-lab-hide-text-btn"
+        aria-label={t('Hide text')}
+        title={t('Hide text')}
+        onClick={closeText}
+        className={`${toolButton} ms-auto`}
+        style={{ color: 'var(--reader-text-muted)' }}
+      >
+        <ChevronDown className="w-5 h-5" aria-hidden="true" />
       </IconButton>
     </div>
   ) : null;
@@ -1226,11 +1232,11 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       data-testid="panel-lab-study-pane"
       className={isTwoPane ? 'flex-1 min-h-0 flex flex-col' : 'flex flex-col'}
     >
-      {/* Drag handle on collapsible portrait sheet */}
+      {/* Subtle drag handle on collapsible portrait sheet */}
       {!isTwoPane && textOpen && (
         <div
           aria-hidden="true"
-          className="pt-2 pb-1 flex justify-center shrink-0"
+          className="pt-1.5 pb-0.5 flex justify-center shrink-0"
           onTouchStart={(e) => {
             if (e.touches.length === 1) {
               textDragRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -1250,47 +1256,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             className="w-10 h-1 rounded-full"
             style={{ backgroundColor: 'var(--reader-border)' }}
           />
-        </div>
-      )}
-
-      {/* Study Card Header */}
-      {(isTwoPane || (textOpen && activeDialogue)) && (
-        <div
-          className={`shrink-0 flex items-center justify-between gap-2 border-b ${
-            isWideLandscape ? 'px-5 py-3' : 'px-3 sm:px-4 py-1.5'
-          }`}
-          style={{ borderColor: 'var(--reader-border)' }}
-        >
-          <div className="min-w-0 flex flex-wrap items-center gap-2">
-            <span className="text-sm font-bold tabular-nums truncate">
-              {t('Panel {panelNumber} / {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}
-            </span>
-            {studyMeta && (
-              <span
-                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold tabular-nums border"
-                style={{
-                  borderColor: 'var(--reader-border)',
-                  backgroundColor: 'var(--reader-bg)',
-                  color: 'var(--reader-text-muted)',
-                }}
-              >
-                {studyMeta}
-              </span>
-            )}
-          </div>
-          {textOpen && activeDialogue && (
-            <IconButton
-              variant="unstyled"
-              type="button"
-              data-testid="panel-lab-hide-text-btn"
-              aria-label={t('Hide text')}
-              onClick={closeText}
-              className="min-h-[48px] min-w-[48px] rounded-xl inline-flex items-center justify-center shrink-0"
-              style={{ color: 'var(--reader-text-muted)' }}
-            >
-              <ChevronDown className="w-5 h-5" aria-hidden="true" />
-            </IconButton>
-          )}
         </div>
       )}
 
@@ -1321,7 +1286,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         {activeDialogue && selectedDialogueIndex !== null ? (
           <div
             data-testid="panel-lab-text-sheet"
-            className={`${isWideLandscape ? 'px-5 py-4 space-y-3' : 'px-3 sm:px-4 py-2 space-y-2'}`}
+            className="px-3 sm:px-4 py-2.5 sm:py-3 space-y-2"
           >
             {activeDialogue.edit_conflict && (
               <p role="status" data-testid="panel-lab-edit-conflict" className="text-sm font-bold" style={{ color: 'var(--reader-accent)' }}>
@@ -1329,24 +1294,19 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
               </p>
             )}
 
-            <div
-              className={isWideLandscape ? 'rounded-xl border p-4 space-y-2' : 'space-y-1.5'}
-              style={isWideLandscape ? { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-bg)' } : undefined}
-            >
-              <ComicLine
-                key={`${chapter.chapter_id}-${activeSpeechKey}`}
-                panelId={activePanel.panel_id}
-                lineIndex={selectedDialogueIndex}
-                line={activeDialogue}
-                settings={{ ...settings, ...textSettings }}
-                savedItemIds={savedItemIds}
-                spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
-                testId="panel-lab-dialogue"
-                onInspectWord={onInspectWord}
-                onInspectSentence={onInspectSentence}
-                onRevealTranslation={(line) => onRevealTranslation(activePanel.panel_id, selectedDialogueIndex, line)}
-              />
-            </div>
+            <ComicLine
+              key={`${chapter.chapter_id}-${activeSpeechKey}`}
+              panelId={activePanel.panel_id}
+              lineIndex={selectedDialogueIndex}
+              line={activeDialogue}
+              settings={{ ...settings, ...textSettings }}
+              savedItemIds={savedItemIds}
+              spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
+              testId="panel-lab-dialogue"
+              onInspectWord={onInspectWord}
+              onInspectSentence={onInspectSentence}
+              onRevealTranslation={(line) => onRevealTranslation(activePanel.panel_id, selectedDialogueIndex, line)}
+            />
 
             {cropKey && bubbleBox && (
               <BubbleCropPreview
@@ -1368,10 +1328,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 {t('Something went wrong')}
               </p>
             )}
-            {!isTwoPane && studyActionStrip}
           </div>
         ) : isTwoPane ? (
-          <div className={`${isWideLandscape ? 'p-5 space-y-3' : 'p-3 space-y-2'}`}>
+          <div className="p-3 sm:p-4 space-y-2">
             {activeDialogues.length > 0 ? (
               <>
                 <Button
@@ -1385,30 +1344,20 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                   <MessageSquareText className="w-5 h-5 shrink-0" aria-hidden="true" />
                   <span>{t('Show text ({count})', { count: activeDialogues.length })}</span>
                 </Button>
-                <div className="space-y-2">
+                <div className="space-y-1.5">
                   {activeDialogues.map((entry, idx) => (
                     <Button
                       key={`${activePanel.panel_id}-preview-${idx}`}
                       variant="unstyled"
                       type="button"
                       onClick={() => openText(idx)}
-                      className="w-full min-h-[48px] px-3 py-2 rounded-xl border text-start flex items-center gap-2.5"
+                      className="w-full min-h-[48px] px-3 py-2 rounded-xl border text-start flex items-center gap-2"
                       style={{
                         borderColor: 'var(--reader-border)',
                         backgroundColor: 'var(--reader-bg)',
                         color: 'var(--reader-text)',
                       }}
                     >
-                      <span
-                        className="w-7 h-7 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 border"
-                        style={{
-                          borderColor: 'var(--reader-accent)',
-                          backgroundColor: 'var(--reader-surface)',
-                          color: 'var(--reader-text)',
-                        }}
-                      >
-                        {idx + 1}
-                      </span>
                       <span
                         lang={lineLanguage(entry)}
                         className="min-w-0 flex-1 text-sm font-semibold truncate"
@@ -1440,11 +1389,14 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         ) : null}
       </div>
 
-      {/* Pinned action strip inside landscape Study Pane */}
-      {isTwoPane && activeDialogue && selectedDialogueIndex !== null && (
+      {/* Compact icon action row */}
+      {activeDialogue && selectedDialogueIndex !== null && (
         <div
-          className={`shrink-0 ${isWideLandscape ? 'px-5 pb-4' : 'px-3 pb-2 border-t'}`}
-          style={{ borderColor: 'var(--reader-border)' }}
+          className="shrink-0 border-t"
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: isTwoPane ? 'var(--reader-surface)' : 'var(--reader-bg)',
+          }}
         >
           {studyActionStrip}
         </div>
@@ -1454,15 +1406,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const navBarRow = (
     <>
-      {!isWideLandscape && (
-        <div aria-hidden="true" className="h-[3px] shrink-0" style={{ backgroundColor: 'var(--reader-border)' }}>
-          <div
-            className="h-full"
-            style={{ width: `${((safeIndex + 1) / totalPanels) * 100}%`, backgroundColor: 'var(--reader-accent)' }}
-          />
-        </div>
-      )}
-      <div className={`px-2 py-1.5 flex flex-wrap items-center gap-1.5 ${isWideLandscape ? 'sm:px-6' : ''}`}>
+      <div aria-hidden="true" className="h-[3px] shrink-0" style={{ backgroundColor: 'var(--reader-border)' }}>
+        <div
+          className="h-full"
+          style={{ width: `${((safeIndex + 1) / totalPanels) * 100}%`, backgroundColor: 'var(--reader-accent)' }}
+        />
+      </div>
+      <div className="px-2 py-1.5 flex flex-wrap items-center gap-1.5">
         <IconButton
           variant="unstyled"
           type="button"
@@ -1476,29 +1426,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           <Menu className="w-5 h-5" aria-hidden="true" />
         </IconButton>
 
-        <div
-          data-testid="panel-lab-counter"
-          aria-hidden="true"
-          className="text-sm font-bold tabular-nums ltr:tracking-tight whitespace-nowrap px-0.5"
-        >
+        <div data-testid="panel-lab-counter" aria-hidden="true" className="sr-only">
           {safeIndex + 1}/{totalPanels}
         </div>
-
-        {isWideLandscape && (
-          <input
-            type="range"
-            min={1}
-            max={Math.max(1, totalPanels)}
-            value={safeIndex + 1}
-            aria-label={t('Panel {panelNumber} of {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}
-            onChange={(e) => {
-              const nextIdx = Number(e.target.value) - 1;
-              if (Number.isFinite(nextIdx)) goToPanel(nextIdx, textOpen ? 'first' : 'closed');
-            }}
-            className="flex-1 min-w-[80px] max-w-md mx-2 cursor-pointer"
-            style={{ accentColor: 'var(--reader-accent)' }}
-          />
-        )}
 
         {!isTwoPane && !textOpen && activeDialogues.length > 0 && (
           <IconButton
@@ -1511,21 +1441,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             style={plainStyle}
           >
             <MessageSquareText className="w-5 h-5" aria-hidden="true" />
-          </IconButton>
-        )}
-
-        {!fullScreen && (
-          <IconButton
-            variant="unstyled"
-            type="button"
-            data-testid="panel-lab-fullscreen-btn"
-            aria-label={t('Full screen')}
-            aria-pressed={false}
-            onClick={() => setFullScreen(true)}
-            className={`${iconButton} ${!isTwoPane && !textOpen && activeDialogues.length > 0 ? 'hidden min-[360px]:inline-flex' : ''}`}
-            style={plainStyle}
-          >
-            <Maximize className="w-5 h-5" aria-hidden="true" />
           </IconButton>
         )}
 
@@ -1556,7 +1471,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             disabled={nextEnds && !hasNextChapter}
             aria-label={nextIsBubble ? t('Next bubble') : nextEnds ? t('Next chapter') : t('Next panel')}
             onClick={stepForward}
-            className={`min-h-[48px] min-w-[76px] sm:min-w-[104px] max-w-full px-3 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 en:whitespace-nowrap disabled:opacity-35 ${
+            className={`min-h-[48px] min-w-[76px] max-w-full px-3 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 en:whitespace-nowrap disabled:opacity-35 ${
               nextFirst ? 'flex-row-reverse' : ''
             }`}
             style={accentStyle}
@@ -1691,28 +1606,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
           </div>
         )}
 
-        {/* Subtle panel pill on top-start */}
+        {/* Top-end corner controls: Full screen toggle (and Options when in full screen) */}
         <div
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-2 start-2 z-20 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border shadow-sm transition-opacity duration-300 motion-reduce:transition-none ${
-            controlsHidden ? 'opacity-0' : ''
+          className={`absolute top-2 end-2 z-30 flex items-center gap-1.5 transition-opacity duration-300 motion-reduce:transition-none ${
+            controlsHidden ? 'opacity-0 pointer-events-none' : ''
           }`}
-          style={{
-            borderColor: 'var(--reader-border)',
-            backgroundColor: 'color-mix(in srgb, var(--reader-surface) 88%, transparent)',
-            color: 'var(--reader-text)',
-          }}
         >
-          {t('Panel {panelNumber}', { panelNumber: safeIndex + 1 })}
-        </div>
-
-        {/* Fullscreen top-end controls: Options + Exit full screen */}
-        {fullScreen && (
-          <div
-            className={`absolute top-2 end-2 z-30 flex items-center gap-2 transition-opacity duration-300 motion-reduce:transition-none ${
-              controlsHidden ? 'opacity-0 pointer-events-none' : ''
-            }`}
-          >
+          {fullScreen && (
             <IconButton
               variant="unstyled"
               type="button"
@@ -1725,20 +1625,25 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
             >
               <ALargeSmall className="w-6 h-6" aria-hidden="true" />
             </IconButton>
-            <IconButton
-              variant="unstyled"
-              type="button"
-              data-testid="panel-lab-fullscreen-btn"
-              aria-label={t('Full screen')}
-              aria-pressed={true}
-              onClick={() => setFullScreen(false)}
-              className={`${iconButton} shadow-lg`}
-              style={accentStyle}
-            >
+          )}
+          <IconButton
+            variant="unstyled"
+            type="button"
+            data-testid="panel-lab-fullscreen-btn"
+            aria-label={t('Full screen')}
+            title={t('Full screen')}
+            aria-pressed={fullScreen}
+            onClick={() => setFullScreen(!fullScreen)}
+            className={`${iconButton} ${fullScreen ? 'shadow-lg' : 'shadow-sm'}`}
+            style={fullScreen ? accentStyle : plainStyle}
+          >
+            {fullScreen ? (
               <Minimize2 className="w-5 h-5" aria-hidden="true" />
-            </IconButton>
-          </div>
-        )}
+            ) : (
+              <Maximize className="w-5 h-5" aria-hidden="true" />
+            )}
+          </IconButton>
+        </div>
 
         {drawingBubble && (
           <div
@@ -1806,7 +1711,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       data-testid="panel-focus-lab"
       data-full-screen={fullScreen}
       data-layout-mode={layoutMode}
-      className={`min-w-0 flex ${isCompactLandscape ? 'flex-row' : 'flex-col'} ${
+      className={`min-w-0 flex ${isTwoPane ? 'flex-row' : 'flex-col'} ${
         fullScreen ? 'fixed inset-0 z-40' : 'relative w-full flex-1 min-h-0 h-full'
       }`}
       style={{
@@ -1818,79 +1723,41 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
         }),
       }}
     >
-      {isWideLandscape ? (
-        <>
-          <div className="flex-1 min-h-0 flex flex-row">
-            {stageSection}
-            <aside
-              className="shrink-0 min-h-0 border-s flex flex-col"
-              style={{
-                width: paneWidth,
-                borderColor: 'var(--reader-border)',
-                backgroundColor: 'var(--reader-surface)',
-              }}
-            >
-              {studyPaneContent}
-            </aside>
-          </div>
-          <div
-            ref={dockRef}
-            data-testid="panel-lab-bottom-dock"
-            data-hidden={false}
-            onFocusCapture={(e) => {
-              if (e.target.matches(':focus-visible')) showControls();
-            }}
-            className="shrink-0 border-t z-30"
-            style={{
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
-            }}
-          >
+      {stageSection}
+      <div
+        ref={dockRef}
+        {...(controlsFloat && swipeHandlers)}
+        data-testid="panel-lab-bottom-dock"
+        data-hidden={controlsHidden}
+        onFocusCapture={(e) => {
+          if (e.target.matches(':focus-visible')) showControls();
+        }}
+        className={`z-30 transition-opacity duration-300 motion-reduce:transition-none ${
+          isTwoPane
+            ? 'shrink-0 border-s flex flex-col min-h-0'
+            : controlsFloat
+              ? 'absolute bottom-0 inset-x-0 border-t touch-none'
+              : 'relative shrink-0 border-t'
+        } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
+        style={{
+          ...(isTwoPane ? { width: paneWidth } : undefined),
+          borderColor: 'var(--reader-border)',
+          backgroundColor: 'var(--reader-surface)',
+          paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
+        }}
+      >
+        {isTwoPane ? (
+          <>
+            {studyPaneContent}
+            <div className="shrink-0">{navBarRow}</div>
+          </>
+        ) : (
+          <>
+            {textOpen && activeDialogue && studyPaneContent}
             {navBarRow}
-          </div>
-        </>
-      ) : (
-        <>
-          {stageSection}
-          <div
-            ref={dockRef}
-            {...(controlsFloat && swipeHandlers)}
-            data-testid="panel-lab-bottom-dock"
-            data-hidden={controlsHidden}
-            onFocusCapture={(e) => {
-              if (e.target.matches(':focus-visible')) showControls();
-            }}
-            className={`z-30 transition-opacity duration-300 motion-reduce:transition-none ${
-              isCompactLandscape
-                ? 'shrink-0 border-s flex flex-col min-h-0'
-                : controlsFloat
-                  ? 'absolute bottom-0 inset-x-0 border-t touch-none'
-                  : 'relative shrink-0 border-t'
-            } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
-            style={{
-              ...(isCompactLandscape ? { width: paneWidth } : undefined),
-              borderColor: 'var(--reader-border)',
-              backgroundColor: 'var(--reader-surface)',
-              paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
-            }}
-          >
-            {isCompactLandscape ? (
-              <>
-                {studyPaneContent}
-                <div className="shrink-0 border-t" style={{ borderColor: 'var(--reader-border)' }}>
-                  {navBarRow}
-                </div>
-              </>
-            ) : (
-              <>
-                {textOpen && activeDialogue && studyPaneContent}
-                {navBarRow}
-              </>
-            )}
-          </div>
-        </>
-      )}
+          </>
+        )}
+      </div>
 
       {/* Moving on is said once and whole. The text itself holds buttons, which would be read out one by one. */}
       <p role="status" data-testid="panel-lab-status" className="sr-only">
