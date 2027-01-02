@@ -531,10 +531,6 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </section>
       )}
 
-      {library && free.length > 0 && !studyLanguage && (
-        <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>
-      )}
-
       {library && othersCount === 0 && !filter.active && !hasMoreCommunitySeries && (
         <p data-testid="library-empty" className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
           {t('No community comics yet.')}
