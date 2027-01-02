@@ -1,0 +1,45 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { localLinesToDialogues, ServerLocalOcr, type ServerLocalLine } from '../server/localOcr';
+
+const line = (text: string, bbox: ServerLocalLine['bbox'], confidence = 80): ServerLocalLine =>
+  ({ text, bbox, confidence });
+
+test('server local OCR skips worker creation for empty pages and can be closed safely', async () => {
+  const ocr = new ServerLocalOcr('en');
+  assert.deepEqual(await ocr.recognize([]), new Map());
+  await ocr.close();
+  await ocr.close();
+});
+
+test('local lines become dialogues in horizontal, right-to-left and vertical reading order', () => {
+  const lines = [
+    line('bottom-left', [600, 100, 700, 400], 92),
+    line('top-left', [100, 100, 200, 400], 88),
+    line('top-right', [100, 600, 200, 900], 95),
+    line('bottom-right', [600, 600, 700, 900], 70),
+  ];
+  const horizontal = localLinesToDialogues(lines, 'en', 'horizontal');
+  assert.deepEqual(horizontal.map((entry) => entry.original_jp), ['top-left', 'top-right', 'bottom-left', 'bottom-right']);
+  assert.deepEqual(horizontal.map((entry) => entry.speaker_id), ['ocr_1', 'ocr_2', 'ocr_3', 'ocr_4']);
+  assert.equal(horizontal[0].lang, 'en');
+  assert.deepEqual(horizontal[0].bbox, [100, 100, 200, 400]);
+  assert.equal(horizontal.some((entry) => entry.vertical), false);
+
+  const rtl = localLinesToDialogues(lines, 'ar', 'rtl');
+  assert.deepEqual(rtl.map((entry) => entry.original_jp), ['top-right', 'top-left', 'bottom-right', 'bottom-left']);
+
+  const vertical = localLinesToDialogues(lines, 'ja', 'vertical');
+  assert.deepEqual(vertical.map((entry) => entry.original_jp), ['top-right', 'bottom-right', 'top-left', 'bottom-left']);
+  assert.equal(vertical.every((entry) => entry.vertical === true), true);
+  assert.equal(vertical.every((entry) => entry.lang === 'ja'), true);
+});
+
+test('local lines keep caller order for ties and return no dialogues for an empty page', () => {
+  const samePosition = [
+    line('first', [100, 100, 200, 200], 90),
+    line('second', [100, 100, 200, 200], 80),
+  ];
+  assert.deepEqual(localLinesToDialogues(samePosition, 'th', 'horizontal').map((entry) => entry.original_jp), ['first', 'second']);
+  assert.deepEqual(localLinesToDialogues([], 'th', 'horizontal'), []);
+});
