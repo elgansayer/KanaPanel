@@ -20,6 +20,17 @@ uv pip install --python ~/.cache/kanapanel-ocr-benchmark/paddle-venv/bin/python 
 
 Both scripts keep model weights and rendered fixtures under `~/.cache/kanapanel-ocr-benchmark`.
 
+## Reproducible Colab CPU vs GPU benchmark (#216)
+
+Regenerate and validate the standalone Colab notebook (no Drive mounts, secrets, or private uploads):
+
+```sh
+python3 scripts/generate-colab-ocr-notebook.py
+python3 -m unittest scripts/test_colab_ocr_notebook.py
+```
+
+The checked-in notebook lives at [`docs/benchmarks/colab-ocr-benchmark.ipynb`](benchmarks/colab-ocr-benchmark.ipynb). It pins `paddlepaddle==3.3.1`, `paddleocr==3.4.1`, `pillow==11.1.0`, and `psutil==6.1.1`, loads only public KanaPanel gallery fixtures (with local in-repo fallback), separates cold model initialization from warm repeated inference, detects CUDA availability explicitly (reporting `unavailable` when no GPU is attached), and exports aggregate JSON and CSV results. Hosted Colab GPU numbers must not be extrapolated to phones.
+
 ## Result recorded 1 January 2027
 
 Tesseract.js 6 with the `jpn` trained data was run on the five Japanese single-panel images produced by `mobile/store/sample-comic.mjs`. It returned **0 exact transcription matches out of 5**. Its mean confidence was also low. This small test does not measure text-region detection, reading order or other languages. It is enough to show that the current Tesseract path should not silently replace cloud OCR for Japanese comics.
