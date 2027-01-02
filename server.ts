@@ -45,6 +45,7 @@ import {
 import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
 import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
 import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
+import { parseLocalReprocessChapters } from './src/utils/reprocessLocal.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -5525,45 +5526,44 @@ async function startServer() {
     }
     const summaries = (Array.isArray(manifestRecord.chapters) ? manifestRecord.chapters : [])
       .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
-    const incoming = (Array.isArray(body.chapters) ? body.chapters : [])
-      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
-    if (incoming.length === 0) {
-      res.status(400).json({ error: 'No chapters yet.' });
+    const byId = new Map(summaries.map((summary) => [String(summary.chapter_id), summary]));
+    const knownIds = new Set([...byId.keys()].filter((id) => CHAPTER_ID_RE.test(id)));
+    const parsed = parseLocalReprocessChapters(body.chapters, knownIds);
+    if (parsed.ok === false) {
+      res.status(400).json({ error: parsed.error });
       return;
     }
-    const byId = new Map(summaries.map((summary) => [String(summary.chapter_id), summary]));
     const updatedAt = Date.now();
-    const savedChapters: number[] = [];
-    for (const input of incoming) {
-      const chapterId = String(input.chapter_id || '').trim();
-      const summary = byId.get(chapterId);
-      if (!summary || !CHAPTER_ID_RE.test(chapterId)) continue;
-      const panels = Array.isArray(input.panels) ? input.panels as Array<Record<string, unknown>> : [];
-      const problem = panels.length === 0 ? 'Provide the panels to split.' : panelsError(panels, Infinity);
-      if (problem) {
-        res.status(400).json({ error: problem });
-        return;
-      }
-      const chapterDir = resolveUploadFile(seriesDir, chapterId);
+    const updates: Array<{ dataPath: string; summary: Record<string, unknown>; existing: Record<string, unknown>; input: typeof parsed.chapters[number] }> = [];
+    for (const input of parsed.chapters) {
+      const summary = byId.get(input.chapter_id);
+      if (!summary) continue;
+      const chapterDir = resolveUploadFile(seriesDir, input.chapter_id);
       const dataPath = path.join(chapterDir, 'data.json');
       if (!fs.existsSync(dataPath)) continue;
-      const existing = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
+      try {
+        const existing = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
+        updates.push({ dataPath, summary, existing, input });
+      } catch {
+        // Leave a damaged chapter alone rather than partially rewriting the comic.
+      }
+    }
+    if (updates.length === 0) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    for (const { dataPath, summary, existing, input } of updates) {
       const updated = {
         ...existing,
-        panels,
-        panel_split_mode: typeof input.panel_split_mode === 'string' ? input.panel_split_mode : existing.panel_split_mode ?? 'none',
+        panels: input.panels,
+        panel_split_mode: input.panel_split_mode ?? existing.panel_split_mode ?? 'none',
         local_ocr: true,
         cloud_converted: false,
         updated_at: updatedAt,
       };
       await fs.promises.writeFile(dataPath, JSON.stringify(updated, null, 2), 'utf-8');
-      summary.panel_count = panels.length;
-      summary.has_spaced_kana = panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
-      savedChapters.push(panels.length);
-    }
-    if (savedChapters.length === 0) {
-      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
-      return;
+      summary.panel_count = input.panels.length;
+      summary.has_spaced_kana = input.panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
     }
     const updatedManifest = {
       ...manifestRecord,
@@ -5571,7 +5571,7 @@ async function startServer() {
       chapters: summaries,
     };
     await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
-    res.json({ ok: true, chapters: savedChapters.length });
+    res.json({ ok: true, chapters: updates.length });
   });
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
