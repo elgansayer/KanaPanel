@@ -5181,6 +5181,253 @@ async function startServer() {
     }
   }, readAppJson));
 
+  // 7f. Reprocess an uploaded comic from its stored pages. This reads every chapter again with AI.
+  interface UploadReprocessJob {
+    seriesSlug: string;
+    status: 'running' | 'completed' | 'error';
+    totalChapters: number;
+    completedChapters: number;
+    currentChapter?: string;
+    error?: string;
+    startedAt: string;
+    finishedAt?: string;
+  }
+  const uploadReprocessJobs = new Map<string, UploadReprocessJob>();
+
+  app.get('/api/series/reprocess-upload-status', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to see this conversion.');
+    if (!user) return;
+    const slug = String(req.query.seriesSlug || '').trim().toLowerCase();
+    if (!SLUG_RE.test(slug)) {
+      res.status(400).json({ error: 'Invalid series slug.' });
+      return;
+    }
+    res.json(uploadReprocessJobs.get(`${user.uid}:${slug}`) ?? { seriesSlug: slug, status: 'idle', totalChapters: 0, completedChapters: 0 });
+  });
+
+  app.post('/api/series/reprocess-upload', readAppJson, async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to process this comic.');
+    if (!user) return;
+    const isAdmin = isAdminUser(user, ADMIN_EMAILS);
+    if (!isAdmin && !enforceRateLimit(res, `reprocess:hr:${user.accountId}`, 10, HOUR_MS, 'Hourly reprocessing limit reached. Please try again later.')) return;
+
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const seriesSlug = String(body.seriesSlug || '').trim().toLowerCase();
+    const manifestUrl = String(body.manifestUrl || '').trim();
+    if (!SLUG_RE.test(seriesSlug)) {
+      res.status(400).json({ error: 'Invalid series slug.' });
+      return;
+    }
+    const location = parseUploadUrl(manifestUrl);
+    if (!location) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    if (!uploadStore.ownsLocation(user.uid, location) && !isAdmin) {
+      res.status(403).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const seriesDir = uploadStore.dirOf(location);
+    let manifestRecord: Record<string, unknown>;
+    try {
+      manifestRecord = JSON.parse(await fs.promises.readFile(path.join(seriesDir, 'manifest.json'), 'utf-8')) as Record<string, unknown>;
+    } catch {
+      res.status(404).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const chapters = (Array.isArray(manifestRecord.chapters) ? manifestRecord.chapters : [])
+      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
+    if (chapters.length === 0) {
+      res.status(400).json({ error: 'No chapters yet.' });
+      return;
+    }
+    const key = `${user.uid}:${seriesSlug}`;
+    const running = uploadReprocessJobs.get(key);
+    if (running?.status === 'running') {
+      res.status(202).json(running);
+      return;
+    }
+    if (!getGeminiClient()) {
+      res.status(503).json({ error: 'AI conversion is not available at the moment. Please try again shortly.' });
+      return;
+    }
+    const reservation = cloudCreditLedger.reserveCredit(user.accountId, isAdmin);
+    if (reservation.ok === false) {
+      res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
+      return;
+    }
+    const job: UploadReprocessJob = {
+      seriesSlug,
+      status: 'running',
+      totalChapters: chapters.length,
+      completedChapters: 0,
+      startedAt: new Date().toISOString(),
+    };
+    uploadReprocessJobs.set(key, job);
+
+    void (async () => {
+      let refunded = false;
+      let processedPages = 0;
+      const refundIfNothingRead = () => {
+        if (refunded || processedPages > 0) return;
+        refunded = true;
+        cloudCreditLedger.refundPages(user.accountId, reservation.source, [], isAdmin);
+      };
+      const comicCost = new AiRequestCost();
+      try {
+        const uploadBaseUrl = uploadStore.urlOf(location);
+        const uploadPrefix = `${uploadBaseUrl}/`;
+        const fileForUploadUrl = (rawUrl: unknown): string | null => {
+          if (typeof rawUrl !== 'string') return null;
+          const clean = rawUrl.split(/[?#]/)[0];
+          if (!clean.startsWith(uploadPrefix)) return null;
+          try {
+            const relative = decodeURIComponent(clean.slice(uploadPrefix.length));
+            const resolved = resolveUploadFile(seriesDir, relative);
+            return fs.existsSync(resolved) && fs.statSync(resolved).isFile() ? resolved : null;
+          } catch {
+            return null;
+          }
+        };
+        const updatedAt = Date.now();
+        const revision = updatedAt.toString(36);
+        for (const summary of chapters) {
+          const chapterId = String(summary.chapter_id || '').trim();
+          if (!CHAPTER_ID_RE.test(chapterId)) {
+            job.completedChapters += 1;
+            continue;
+          }
+          job.currentChapter = typeof summary.title === 'string' && summary.title ? summary.title : chapterId;
+          const chapterDir = resolveUploadFile(seriesDir, chapterId);
+          const dataPath = path.join(chapterDir, 'data.json');
+          if (!fs.existsSync(dataPath)) {
+            job.completedChapters += 1;
+            continue;
+          }
+          const chapter = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
+          const oldPanels = (Array.isArray(chapter.panels) ? chapter.panels : [])
+            .filter((panel): panel is Record<string, unknown> => Boolean(panel && typeof panel === 'object'));
+          const chapterTitle = typeof chapter.title === 'string' && chapter.title ? chapter.title : chapterId;
+
+          // Whole pages are read and cut again. A processed Python comic has only panel crops, so those
+          // images are read as they are and their new lines are put directly into the existing panels.
+          const wholePages = new Map<string, { file: string; pageNumber: number; replaces: number[] }>();
+          const panelOnly: Array<{ index: number; file: string; pageNumber: number }> = [];
+          oldPanels.forEach((panel, index) => {
+            const pageUrl = [panel.uncut_image_url, panel.source_page_url, panel.page_image_url]
+              .find((field) => fileForUploadUrl(field));
+            const wholeUrl = panel.is_panel_cut !== true ? fileForUploadUrl(panel.image_url) : null;
+            const sourceUrl = typeof pageUrl === 'string' ? pageUrl : wholeUrl ? String(panel.image_url) : null;
+            if (sourceUrl) {
+              const file = fileForUploadUrl(sourceUrl);
+              if (file) {
+                const known = wholePages.get(sourceUrl);
+                if (known) known.replaces.push(index);
+                else wholePages.set(sourceUrl, {
+                  file,
+                  pageNumber: typeof panel.page_number === 'number' && Number.isFinite(panel.page_number) ? panel.page_number : index + 1,
+                  replaces: [index],
+                });
+                return;
+              }
+            }
+            const imageFile = fileForUploadUrl(panel.image_url);
+            if (imageFile) {
+              panelOnly.push({
+                index,
+                file: imageFile,
+                pageNumber: typeof panel.page_number === 'number' && Number.isFinite(panel.page_number) ? panel.page_number : index + 1,
+              });
+            }
+          });
+
+          let nextPanels: Array<Record<string, unknown>> = oldPanels;
+          let splitMode = typeof chapter.panel_split_mode === 'string' ? chapter.panel_split_mode : 'ai';
+          let chapterPages = 0;
+          const run: OcrRun = { readerKey: null, language: null, cost: comicCost };
+          if (wholePages.size > 0) {
+            const pageInputs = [...wholePages.entries()].map(([url, info]) => ({ key: url, buffer: () => fs.promises.readFile(info.file) }));
+            const { results } = await ocrMangaPages(pageInputs, run);
+            chapterPages = results.size;
+            const direction = chapterDirection(results.values());
+            const outputPanels = oldPanels.filter((_, index) =>
+              ![...wholePages.values()].some((group) => group.replaces.includes(index)));
+            let anyAiSplit = false;
+            let anyGutter = false;
+            for (const [url, info] of wholePages) {
+              const aiResult = results.get(url);
+              const pageBuffer = await fs.promises.readFile(info.file);
+              const sliced = await slicePageIntoCroppedPanels({
+                pageBuffer,
+                pageNumber: info.pageNumber,
+                chapterId,
+                chapterTitle,
+                aiResult,
+                direction,
+                textPending: !aiResult,
+                fallbackImageUrl: url,
+                destDir: chapterDir,
+                destUrlPrefix: `${uploadBaseUrl}/${chapterId}`,
+                filePrefix: `reprocess_${revision}_page_${String(info.pageNumber).padStart(3, '0')}`,
+              });
+              if (sliced.splitMode === 'ai') anyAiSplit = true;
+              else if (sliced.splitMode === 'gutter') anyGutter = true;
+              outputPanels.push(...sliced.panels);
+            }
+            nextPanels = sortRawPanelsInReadingOrder(outputPanels);
+            splitMode = anyAiSplit ? 'ai' : anyGutter ? 'gutter' : 'none';
+          } else if (panelOnly.length > 0) {
+            const panelInputs = panelOnly.map((item) => ({ key: item.index, buffer: () => fs.promises.readFile(item.file) }));
+            const { results } = await ocrMangaPages(panelInputs, run);
+            chapterPages = results.size;
+            nextPanels = oldPanels.map((panel, index) => {
+              const reading = results.get(index);
+              return reading ? { ...panel, dialogues: reading.dialogues } : panel;
+            });
+            splitMode = typeof chapter.panel_split_mode === 'string' ? chapter.panel_split_mode : 'none';
+          }
+          if (chapterPages === 0) {
+            job.completedChapters += 1;
+            continue;
+          }
+          processedPages += chapterPages;
+          const updatedChapter = {
+            ...chapter,
+            panels: nextPanels,
+            panel_split_mode: splitMode,
+            cloud_converted: true,
+            updated_at: updatedAt,
+          };
+          await fs.promises.writeFile(dataPath, JSON.stringify(updatedChapter, null, 2), 'utf-8');
+          summary.panel_count = nextPanels.length;
+          summary.has_spaced_kana = nextPanels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
+          job.completedChapters += 1;
+        }
+        const updatedManifest = {
+          ...manifestRecord,
+          generated_at: new Date().toISOString(),
+          chapters,
+        };
+        await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+        if (processedPages === 0) throw new Error('AI could not read the selected pages.');
+        aiCosts.comicUploaded(processedPages, comicCost);
+        job.status = 'completed';
+        job.currentChapter = undefined;
+        job.finishedAt = new Date().toISOString();
+      } catch (err) {
+        refundIfNothingRead();
+        job.status = 'error';
+        job.currentChapter = undefined;
+        job.error = err instanceof Error ? err.message : 'The comic could not be processed.';
+        job.finishedAt = new Date().toISOString();
+      }
+    })();
+
+    res.status(202).json(job);
+  });
+
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
   app.post('/api/series/check-updates', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
