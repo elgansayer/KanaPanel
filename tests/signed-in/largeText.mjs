@@ -37,13 +37,8 @@ export async function fits(tab, name, root = 'body') {
 }
 
 export async function openWholePage(tab) {
-  const layout = tab.getByTestId('reader-mode-whole-page');
-  if (await layout.isVisible()) {
-    await layout.click();
-  } else {
-    await tab.getByTestId('chapter-more-btn').click();
-    await tab.getByTestId('chapter-more-whole-page').click();
-  }
+  await tab.getByTestId('chapter-more-btn').click();
+  await tab.getByTestId('chapter-more-whole-page').click();
   await tab.getByTestId('whole-page-image').waitFor();
 }
 

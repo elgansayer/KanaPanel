@@ -285,7 +285,7 @@ import {
 import { TRANSLATOR_READY } from './native/phoneAi';
 import { MakerError } from './utils/makerClient';
 import { clearMakers, loadMakers, modelPickId, useMakers, voicePickId } from './utils/makers';
-import { OfflineDownloadControls, OfflineImages, useOfflineImages } from './components/OfflineStudy';
+import { OfflineImages, useOfflineImages } from './components/OfflineStudy';
 import { getOfflineChapter, listOfflineDownloads, removeOfflineDownloads, saveOfflineChapter, type OfflineDownload } from './utils/offlineStudy';
 import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages } from './utils/translateClient';
 import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslation';
@@ -5744,21 +5744,18 @@ export default function App() {
     }
   };
 
-  const offlineControls = activeSeries && chapterData?.chapter_id === currentChapterId && chapterDataSlug === activeSeries.series_slug &&
+  const offlineDownload = activeSeries && chapterData?.chapter_id === currentChapterId && chapterDataSlug === activeSeries.series_slug &&
     !chapterData.requires_purchase && !isPublisherComic(activeSeries) && !activeSeries.is_community &&
-    !(STORE_BUILD && isInApp(activeSeries.manifest_url)) && (
-      <OfflineDownloadControls
-        chapterSaved={savedChapters.has(chapterData.chapter_id)}
-        comicSaved={comicSaved}
-        chapterCount={canSaveWholeComic ? allChapterSummaries.length : 1}
-        online={isOnline}
-        progress={offlineProgress}
-        error={offlineError}
-        onSave={(wholeComic) => void toggleDownload(wholeComic, false)}
-        onRemove={(wholeComic) => void toggleDownload(wholeComic, true)}
-        onCancel={() => offlineOperation.current?.abort()}
-      />
-    );
+    !(STORE_BUILD && isInApp(activeSeries.manifest_url)) ? {
+      chapterSaved: savedChapters.has(chapterData.chapter_id),
+      comicSaved,
+      canSaveWholeComic,
+      online: isOnline,
+      progress: offlineProgress,
+      error: offlineError,
+      onToggle: (wholeComic: boolean, remove: boolean) => void toggleDownload(wholeComic, remove),
+      onCancel: () => offlineOperation.current?.abort(),
+    } : undefined;
 
   const inspectionIsSaved = inspectionTarget
     ? savedItemIds.has(makeIslandItemId(inspectionTarget.kind, inspectionTarget.kana, inspectionTarget.lang))
@@ -6293,9 +6290,8 @@ export default function App() {
                   readWithAi={canReadChapterWithAi
                     ? { start: () => void handleConvertCurrentChapterCloud(), converting: chapterConverting }
                     : undefined}
+                  offlineDownload={offlineDownload}
                 />
-
-                {comicViewMode !== 'panel-lab' && offlineControls}
 
                 {activeScrapeJob && activeScrapeJob.status === 'running' && !findingFirstChapter && (
                   <p role="status" className="text-sm font-bold tabular-nums">
@@ -6670,11 +6666,6 @@ export default function App() {
               />
             </aside>}
           </div>
-          {inPanelLab && offlineControls && !labCoversScreen && (
-            <div className="mx-auto w-full max-w-[96rem] px-3 sm:px-6 py-3 pb-[max(1rem,var(--tab-bar-height,0px))] sm:pb-3">
-              {offlineControls}
-            </div>
-          )}
           </>
         )}
       </main>

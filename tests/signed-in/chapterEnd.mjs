@@ -228,15 +228,27 @@ try {
       }, number);
     };
 
+    const more = tab.getByTestId('chapter-more-btn');
+    const menu = tab.getByTestId('chapter-more');
+    const saveChapter = menu.getByTestId('offline-save-chapter');
+    const saveComic = menu.getByTestId('offline-save-comic');
+    assert.equal(await tab.getByTestId('offline-save-chapter').count(), 0);
+    assert.equal(await tab.getByTestId('offline-save-comic').count(), 0);
+
     // One unavailable page prevents the chapter from being marked as saved.
     const failingPage = '**/chapter_0001/page_002.webp';
     await tab.route(failingPage, (route) => route.abort());
-    await tab.getByTestId('offline-save-chapter').click();
+    await more.press('Enter');
+    await saveChapter.press('Enter');
+    await menu.waitFor({ state: 'detached' });
+    assert.ok(await more.evaluate((button) => button === document.activeElement), 'focus returns to More');
     await tab.getByRole('alert').filter({ hasText: 'Could not save or remove the offline copy' }).waitFor();
-    assert.equal(await tab.getByTestId('offline-save-chapter').innerText(), 'Save chapter for offline reading');
+    await more.click();
+    assert.equal(await saveChapter.innerText(), 'Save chapter for offline reading');
     await tab.unroute(failingPage);
 
-    await tab.getByTestId('offline-save-comic').click();
+    await saveComic.click();
+    await menu.waitFor({ state: 'detached' });
     await tab.getByRole('status').filter({ hasText: 'Comic available offline.' }).waitFor();
     await assertOfflineImages(1);
     // Reload the app with the image server unavailable, then lose the rest of the connection.
@@ -246,9 +258,14 @@ try {
     await context.setOffline(true);
     await openChapterViaDrawer(tab, 'Chapter 2');
     await assertOfflineImages(2);
-    await tab.getByTestId('offline-save-comic').click();
-    await tab.getByTestId('offline-save-comic').filter({ hasText: 'Save comic for offline reading' }).waitFor();
-    assert.equal(await tab.getByTestId('offline-save-comic').isDisabled(), true);
+    await more.click();
+    assert.equal(await saveComic.innerText(), 'Remove offline comic');
+    await saveComic.click();
+    await menu.waitFor({ state: 'detached' });
+    await more.click();
+    await saveComic.filter({ hasText: 'Save comic for offline reading' }).waitFor();
+    assert.equal(await saveComic.isDisabled(), true);
+    assert.equal(await saveChapter.isDisabled(), true);
     await context.close();
     step('a saved comic reopens from storage, switches chapters offline, and can be removed offline');
   }

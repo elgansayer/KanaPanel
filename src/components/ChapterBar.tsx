@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Circle,
+  Download,
   ExternalLink,
   FileText,
   GalleryVertical,
@@ -14,6 +15,8 @@ import {
   MoveHorizontal,
   RefreshCw,
   RectangleHorizontal,
+  Trash2,
+  X,
   type LucideIcon,
 } from 'lucide-react';
 import type { ReaderSettings } from '../types/reader';
@@ -21,7 +24,7 @@ import { titleLanguage } from '../utils/languages';
 import { letterChoices, type Letters } from '../utils/letters';
 import { Sheet } from './Sheet';
 import { chapterName, t } from '../i18n/messages';
-import { Button, IconButton } from '../ui/components';
+import { Button, IconButton, Status } from '../ui/components';
 
 interface ChapterBarProps {
   seriesTitle: string;
@@ -59,6 +62,16 @@ interface ChapterBarProps {
   onFindChapters?: () => void;
   findingChapters: boolean;
   readWithAi?: { start: () => void; converting: boolean };
+  offlineDownload?: {
+    chapterSaved: boolean;
+    comicSaved: boolean;
+    canSaveWholeComic: boolean;
+    online: boolean;
+    progress: string;
+    error: boolean;
+    onToggle: (wholeComic: boolean, remove: boolean) => void;
+    onCancel: () => void;
+  };
 }
 
 /**
@@ -90,6 +103,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   onFindChapters,
   findingChapters,
   readWithAi,
+  offlineDownload,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -120,13 +134,18 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   const layouts = [
     { on: viewMode === 'stream', Icon: GalleryVertical, label: t('Scroll'), testId: 'reader-mode-stream', choose: () => onViewMode('stream') },
     { on: viewMode === 'panel-lab', Icon: RectangleHorizontal, label: t('Panel Lab'), testId: 'reader-mode-panel-lab', choose: () => onViewMode('panel-lab') },
-    { on: viewMode === 'whole-page', Icon: BookOpen, label: t('Whole page'), testId: 'reader-mode-whole-page', choose: () => onViewMode('whole-page') },
   ];
   // On a small screen the one button still swaps the scrolling pages and Panel Lab.
   const other = viewMode === 'panel-lab' ? layouts[0] : layouts[1];
+  const offlineStatus = offlineDownload?.comicSaved
+    ? t('Comic available offline.')
+    : offlineDownload?.chapterSaved ? t('Chapter available offline.') : '';
+  const offlineError = offlineDownload?.error
+    ? t('Could not save or remove the offline copy. Check your connection and available storage, then try again.')
+    : '';
 
   return (
-    <div className="@container flex items-center gap-[var(--ui-space-small)]">
+    <div className="@container flex flex-wrap items-center gap-[var(--ui-space-small)]">
       <Button variant="unstyled"
         type="button"
         data-testid="open-chapters-btn"
@@ -223,6 +242,34 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
               undefined,
               readWithAi.converting,
             )}
+            {offlineDownload && (
+              <>
+                <Status as="p" className={offlineDownload.progress || offlineStatus ? 'text-sm' : 'sr-only'}>
+                  {offlineDownload.progress || offlineStatus}
+                </Status>
+                {offlineError && <p role="alert" className="text-sm font-bold">{offlineError}</p>}
+                {offlineDownload.progress ? item(X, t('Cancel'), 'offline-cancel-download', offlineDownload.onCancel) : (
+                  <>
+                    {item(
+                      offlineDownload.chapterSaved ? Trash2 : Download,
+                      offlineDownload.chapterSaved ? t('Remove offline chapter') : t('Save chapter for offline reading'),
+                      'offline-save-chapter',
+                      () => offlineDownload.onToggle(false, offlineDownload.chapterSaved),
+                      undefined,
+                      !offlineDownload.chapterSaved && !offlineDownload.online,
+                    )}
+                    {offlineDownload.canSaveWholeComic && item(
+                      offlineDownload.comicSaved ? Trash2 : Download,
+                      offlineDownload.comicSaved ? t('Remove offline comic') : t('Save comic for offline reading'),
+                      'offline-save-comic',
+                      () => offlineDownload.onToggle(true, offlineDownload.comicSaved),
+                      undefined,
+                      !offlineDownload.comicSaved && !offlineDownload.online,
+                    )}
+                  </>
+                )}
+              </>
+            )}
             {onToggleTranscript && item(FileText, transcriptOpen ? t('Return to pages') : t('Chapter transcript'), 'reader-transcript-btn', onToggleTranscript)}
             {pageFit && (
               <>
@@ -232,6 +279,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
               </>
             )}
             {item(other.Icon, other.label, 'chapter-more-layout', other.choose)}
+            {viewMode === 'whole-page' && item(GalleryVertical, t('Scroll'), 'chapter-more-scroll', () => onViewMode('stream'))}
             {item(BookOpen, t('Whole page'), 'chapter-more-whole-page', () => onViewMode('whole-page'), viewMode === 'whole-page')}
             {onRememberLayout && item(RectangleHorizontal, t('Remember this layout for this comic'), 'remember-layout-btn', onRememberLayout)}
             {onResetLayout && item(RefreshCw, t('Use my usual layout'), 'reset-layout-btn', onResetLayout)}
@@ -252,6 +300,15 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
             )}
           </div>
         </Sheet>
+      )}
+      {offlineDownload && (
+        <div className={offlineDownload.progress || offlineError ? 'w-full space-y-2' : 'sr-only'}>
+          <Status as="p" className="text-sm">{offlineDownload.progress || offlineStatus}</Status>
+          {offlineDownload.progress && (
+            <Button type="button" onClick={offlineDownload.onCancel}>{t('Cancel')}</Button>
+          )}
+          {offlineError && <p role="alert" className="text-sm font-bold">{offlineError}</p>}
+        </div>
       )}
     </div>
   );

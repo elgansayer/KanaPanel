@@ -245,7 +245,8 @@ try {
     await translationRequest;
     const imageRequest = downloadTab.waitForRequest((request) => request.url().endsWith('/chapter_0001/page_002.webp') &&
       request.resourceType() === 'fetch');
-    await downloadTab.getByTestId('offline-save-chapter').click();
+    await downloadTab.getByTestId('chapter-more-btn').click();
+    await downloadTab.getByTestId('chapter-more').getByTestId('offline-save-chapter').click();
     await imageRequest;
     allowTranslation.resolve();
     await downloadTab.getByText('Downloaded 1話の1番。', { exact: true }).waitFor();
