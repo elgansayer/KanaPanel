@@ -23,6 +23,7 @@ export async function closeComicFilters(page) {
  */
 export async function showFreeComics(page) {
   if (new URL(page.url()).pathname !== '/app/library') {
+    await closeComicFilters(page);
     const lang = await page.evaluate(() => document.documentElement.lang || 'en');
     const label = lang === 'en'
       ? 'Library'

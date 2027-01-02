@@ -6104,7 +6104,8 @@ export default function App() {
             [
               ['reader', t('Reader')],
               ['gallery', t('My comics')],
-              ['library', t('Library')],
+              // The store app keeps KanaPanel's free comics inside My comics.
+              ...(!STORE_BUILD ? [['library', t('Library')] as const] : []),
               ['island', islandBadgeCount > 0 ? t('Language Island ({count})', { count: islandBadgeCount }) : t('Language Island')],
             ] as const
           ).map(([view, label]) => {
@@ -6977,7 +6978,7 @@ export default function App() {
             { id: 'reader', label: t('Reader'), name: t('Reader'), icon: BookOpen },
             // The short word keeps one line with very large text
             { id: 'gallery', label: t('Comics'), name: t('My comics'), icon: LayoutGrid },
-            { id: 'library', label: t('Library'), name: t('Library'), icon: BookMarked },
+            ...(!STORE_BUILD ? [{ id: 'library' as const, label: t('Library'), name: t('Library'), icon: BookMarked }] : []),
             { id: 'island', label: t('Island'), name: islandBadgeCount > 0 ? t('Island, {islandBadgeCount} saved', { islandBadgeCount }) : t('Island'), icon: Bookmark },
           ] as const
         ).map((tab) => {
@@ -6999,7 +7000,7 @@ export default function App() {
               }}
             >
               <Icon className="size-[var(--ui-control-icon-size)] shrink-0" aria-hidden="true" />
-              <span className="max-w-full text-center text-sm font-bold leading-tight">
+              <span className="min-w-0 max-w-full text-center text-sm font-bold leading-tight wrap-anywhere">
                 {tab.label}
               </span>
             </Button>

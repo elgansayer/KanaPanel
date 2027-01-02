@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
-import { showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 
 const port = 3078;
 const site = `http://127.0.0.1:${port}`;
@@ -234,11 +234,13 @@ try {
     ],
   });
   await page.route(`**${galleryChapterPath}`, (route) => route.fulfill({ json: galleryChapter }));
-  await page.goto(`${site}/app/comics`);
+  await page.goto(`${site}/app/library`);
   await showFreeComics(page);
+  await openComicFilters(page);
   const comicLanguage = page.getByTestId('comic-language-picker');
   await comicLanguage.selectOption('*');
   await comicLanguage.selectOption('ja');
+  await closeComicFilters(page);
   await page.getByTestId('gallery-card-free-lost-hat-ja').getByRole('button').first().click();
   await page.getByTestId('gallery-guide-read').click();
   await page.getByTestId('dialogue-text').first().getByRole('button', { name: /^(独楽|こま)$/ }).click();

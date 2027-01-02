@@ -1,5 +1,5 @@
 // Error reports, usage counts and problem reports, with a pretend PostHog. Run with `npm run test:signed-in improve`.
-import { openComicFilters, showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -72,16 +72,18 @@ const comics = async (tab, restart = false) => {
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
 };
 const readFreeComic = async (tab) => {
-  await comics(tab);
+  await showFreeComics(tab);
   await openComicFilters(tab);
   const picker = tab.getByTestId('comic-language-picker');
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
+  await closeComicFilters(tab);
   const slug = 'free-lost-hat-ja';
   // Search includes the current comic even if it moved to Continue reading.
+  await openComicFilters(tab);
   await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' })
     .fill(gallery.find((comic) => comic.slug === slug).english);
-  await showFreeComics(tab);
+  await closeComicFilters(tab);
   await tab.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   await tab.getByTestId('gallery-guide-read').click();
   await tab.getByTestId('dialogue-text').first().waitFor();
