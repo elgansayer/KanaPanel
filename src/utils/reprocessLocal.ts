@@ -1,5 +1,7 @@
 import { panelsError } from './uploadLimits';
 
+export const CHAPTER_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
+
 export interface LocalReprocessChapter {
   chapter_id: string;
   panels: Array<Record<string, unknown>>;
