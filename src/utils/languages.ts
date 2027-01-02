@@ -57,6 +57,9 @@ const MORE_LANGUAGES = (
   'tzm udm ve vec war wa wo wuu xal yua za zap zgh zza'
 ).split(' ');
 
+/** Every language KanaPanel knows for a comic. Local OCR offers all of them. */
+export const ALL_LANGUAGES: readonly string[] = [...new Set([...MENU_LANGUAGES, ...MORE_LANGUAGES])];
+
 /** English names that browsers do not have. */
 const MISSING_NAMES: Record<string, string> = {
   alz: 'Alur', bci: 'Baoulé', btx: 'Batak Karo', bts: 'Batak Simalungun', cnh: 'Hakha Chin', dov: 'Dombe', hne: 'Chhattisgarhi', hrx: 'Hunsrik',

@@ -1,5 +1,6 @@
 import { ChapterBar } from './components/ChapterBar';
 import { ConversionProgressBar } from './components/ConversionProgressBar';
+import { ReprocessUploadedSheet } from './components/ReprocessUploadedSheet';
 import { LoadingPanels } from './components/LoadingPanels';
 import {
   askToNotify,
@@ -223,7 +224,7 @@ import {
   withTranslation,
   type LineWord,
 } from './utils/comicLine';
-import { ENGLISH, JAPANESE, textDirection, UNKNOWN_LANGUAGE } from './utils/languages';
+import { cleanLanguage, ENGLISH, JAPANESE, textDirection, UNKNOWN_LANGUAGE } from './utils/languages';
 import { lettersShown, withLetters } from './utils/letters';
 import {
   formatChapterOrderLabel,
@@ -291,6 +292,8 @@ import { SignInNeeded, translateNextLines, translateText, untranslatedLanguages 
 import { isContextFreeWord, type TranslationRequest } from './utils/wordTranslation';
 import { canAutoTranslatePrivateOcr } from './utils/privateComicTranslation';
 import { clearOwnKeys } from './utils/ownKeys';
+import { defaultLocalOcrOptions, recognizeImportPages, type LocalOcrOptions } from './utils/localOcrImport';
+import { languageCodes } from './utils/browserLocalOcr';
 import type { FilterMode } from './components/LanguageIslandView';
 import { useOnlineStatus } from './hooks/useOnlineStatus';
 import { PanelStream, PanelSpreadRow, type PanelStreamHandle } from './components/PanelStream';
@@ -941,6 +944,12 @@ export default function App() {
   });
   const [chapterConverting, setChapterConverting] = useState(false);
   const [reprocessingSeriesSlug, setReprocessingSeriesSlug] = useState<string | null>(null);
+  const [reprocessUploaded, setReprocessUploaded] = useState<SeriesEntry | null>(null);
+  const [reprocessUploadedOptions, setReprocessUploadedOptions] = useState<LocalOcrOptions>(defaultLocalOcrOptions);
+  const [reprocessUploadedBusy, setReprocessUploadedBusy] = useState(false);
+  const [reprocessUploadedStatus, setReprocessUploadedStatus] = useState('');
+  const [reprocessUploadedProgress, setReprocessUploadedProgress] = useState<ConversionProgress>(NO_PROGRESS);
+  const [reprocessUploadedError, setReprocessUploadedError] = useState('');
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
@@ -3853,6 +3862,176 @@ export default function App() {
     [allSeries, fetchLibrary]
   );
 
+  const refreshReprocessedUploadedSeries = useCallback(
+    async (series: SeriesEntry) => {
+      const slug = series.series_slug;
+      if (user && profileReady) {
+        try {
+          const manifestRes = await fetchComicFile(resolveApiUrl(series.manifest_url), series.manifest_url, 'no-cache');
+          if (manifestRes.ok) {
+            const fresh = (await manifestRes.json()) as SeriesManifest;
+            const refreshed = [];
+            for (const summary of fresh.chapters || []) {
+              const url = chapterFetchUrl(slug, summary);
+              if (!url) continue;
+              const chapterRes = await fetchComicFile(url, summary.data_url, 'no-cache');
+              if (!chapterRes.ok) continue;
+              const chapter = (await chapterRes.json()) as ChapterData;
+              cloudChapterPanelsCacheRef.current.delete(`${slug}::${summary.chapter_id}`);
+              refreshed.push({
+                chapter_id: chapter.chapter_id,
+                chapter_number: chapter.chapter_number,
+                title: chapter.title,
+                title_kana: chapter.title_kana,
+                panel_count: chapter.panels.length,
+                data_url: summary.data_url,
+                source_uri: chapter.source_uri,
+                has_spaced_kana: chapter.panels.some((panel) => panel.dialogues.length > 0),
+                fullPanels: chapter.panels,
+              });
+            }
+            if (refreshed.length > 0) {
+              const updated = await publishUserSeriesAndChaptersAtomic(user.uid, series, refreshed);
+              setCloudSeries((prev) => [...prev.filter((item) => item.series_slug !== slug), updated]);
+            }
+          }
+        } catch {
+          // The server files are already updated; opening the comic will read them.
+        }
+      }
+      await clearSeriesCaches(slug, activeProfileId);
+      setLibraryVisit((n) => n + 1);
+      void fetchLibrary();
+    },
+    [activeProfileId, fetchLibrary, user, profileReady]
+  );
+
+  const handleReprocessUploadedLocal = useCallback(
+    async () => {
+      const series = reprocessUploaded;
+      if (!series || !user) return;
+      const slug = series.series_slug;
+      const controller = new AbortController();
+      setReprocessUploadedBusy(true);
+      setReprocessUploadedError('');
+      setReprocessUploadedStatus(t('Preparing pages...'));
+      setReprocessUploadedProgress(NO_PROGRESS);
+      setReprocessingSeriesSlug(slug);
+      try {
+        const manifestRes = await fetchComicFile(resolveApiUrl(series.manifest_url), series.manifest_url, 'no-cache');
+        if (!manifestRes.ok) throw new Error(t('The comic could not be converted.'));
+        const manifest = (await manifestRes.json()) as SeriesManifest;
+        const summaries = (manifest.chapters || []).filter((summary) => summary && typeof summary.chapter_id === 'string');
+        const localChapters: Array<Record<string, unknown>> = [];
+        const fetchPageFile = async (url: string, name: string) => {
+          const res = await fetchComicFile(resolveApiUrl(url), url);
+          if (!res.ok) throw new Error(t('The page images could not be loaded. Please try again.'));
+          const blob = await res.blob();
+          return new File([blob], name, { type: blob.type || 'image/webp' });
+        };
+        for (const summary of summaries) {
+          const dataUrl = chapterFetchUrl(slug, summary);
+          if (!dataUrl) continue;
+          const chapterRes = await fetchComicFile(dataUrl, summary.data_url, 'no-cache');
+          if (!chapterRes.ok) continue;
+          const chapter = (await chapterRes.json()) as ChapterData;
+          const oldPanels = chapter.panels || [];
+          const isStoredPage = (url: unknown): url is string =>
+            typeof url === 'string' && (url.startsWith('/data/uploads/') || url.startsWith('/data/processed/'));
+          const pageMap = new Map<string, { url: string; pageNumber: number }>();
+          const panelOnly: Array<{ index: number; url: string }> = [];
+          oldPanels.forEach((panel, index) => {
+            const source = [panel.uncut_image_url, panel.source_page_url, panel.page_image_url].find(isStoredPage);
+            const whole = panel.is_panel_cut !== true && isStoredPage(panel.image_url) ? panel.image_url : null;
+            const pageUrl = source || whole;
+            if (pageUrl) {
+              if (!pageMap.has(pageUrl)) {
+                pageMap.set(pageUrl, {
+                  url: pageUrl,
+                  pageNumber: typeof panel.page_number === 'number' ? panel.page_number : pageMap.size + 1,
+                });
+              }
+            } else if (isStoredPage(panel.image_url)) {
+              panelOnly.push({ index, url: panel.image_url });
+            }
+          });
+          let nextPanels: PanelData[] = oldPanels;
+          let nextSplit = chapter.panel_split_mode ?? 'none';
+          const chapterNumber = summary.chapter_number || chapter.chapter_number || 1;
+          if (pageMap.size > 0) {
+            const pages = [...pageMap.values()];
+            const files = await Promise.all(pages.map((page, index) =>
+              fetchPageFile(page.url, `page_${String(index + 1).padStart(4, '0')}.webp`)));
+            const built = await recognizeImportPages(files, {
+              ...reprocessUploadedOptions,
+              readerLanguage: settings.readerLanguage,
+              chapterNumber,
+              signal: controller.signal,
+              uid: user.uid,
+              setStatusMessage: setReprocessUploadedStatus,
+              preview: () => {},
+              setProgress: setReprocessUploadedProgress,
+            });
+            nextPanels = built.chapter.panels.map((panel, index) => ({
+              ...panel,
+              image_url: pages[index]?.url ?? panel.image_url,
+              panel_id: `${summary.chapter_id}_page_${String(index + 1).padStart(4, '0')}`,
+              page_number: pages[index]?.pageNumber ?? index + 1,
+              alt: `${chapter.title || summary.title} — Page ${pages[index]?.pageNumber ?? index + 1}`,
+            }));
+            nextSplit = 'none';
+          } else if (panelOnly.length > 0) {
+            const files = await Promise.all(panelOnly.map((item, index) =>
+              fetchPageFile(item.url, `panel_${String(index + 1).padStart(4, '0')}.webp`)));
+            const built = await recognizeImportPages(files, {
+              ...reprocessUploadedOptions,
+              readerLanguage: settings.readerLanguage,
+              chapterNumber,
+              signal: controller.signal,
+              uid: user.uid,
+              setStatusMessage: setReprocessUploadedStatus,
+              preview: () => {},
+              setProgress: setReprocessUploadedProgress,
+            });
+            nextPanels = oldPanels.map((panel, index) => {
+              const at = panelOnly.findIndex((item) => item.index === index);
+              if (at < 0) return panel;
+              const dialogues = (built.chapter.panels[at]?.dialogues ?? []).map((line) => ({
+                ...line,
+                bbox: line.bbox ?? line.page_bbox,
+              }));
+              return { ...panel, dialogues };
+            });
+            nextSplit = chapter.panel_split_mode ?? 'none';
+          }
+          localChapters.push({
+            chapter_id: summary.chapter_id,
+            panels: nextPanels,
+            panel_split_mode: nextSplit,
+          });
+        }
+        if (localChapters.length === 0) throw new Error(t('The page images could not be loaded. Please try again.'));
+        const authHeaders = await getFirebaseAuthHeaders();
+        const saveRes = await fetch(resolveApiUrl('/api/series/reprocess-upload-local'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
+          body: JSON.stringify({ seriesSlug: slug, manifestUrl: series.manifest_url, chapters: localChapters }),
+        });
+        const saved = (await saveRes.json().catch(() => ({}))) as { error?: string };
+        if (!saveRes.ok) throw new Error(saved.error || t('The comic could not be converted.'));
+        await refreshReprocessedUploadedSeries(series);
+        setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
+        setReprocessUploaded(null);
+      } catch (err) {
+        setReprocessUploadedError(err instanceof Error ? err.message : t('The comic could not be converted.'));
+      } finally {
+        setReprocessUploadedBusy(false);
+        setReprocessingSeriesSlug(null);
+      }
+    },
+    [reprocessUploaded, reprocessUploadedOptions, refreshReprocessedUploadedSeries, settings.readerLanguage, user]
+  );
+
   const handleReprocessUploadedSeries = useCallback(
     async (series: SeriesEntry) => {
       const slug = series.series_slug;
@@ -3861,7 +4040,15 @@ export default function App() {
       const res = await fetch(resolveApiUrl('/api/series/reprocess-upload'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ seriesSlug: slug, manifestUrl: series.manifest_url }),
+        body: JSON.stringify({
+          seriesSlug: slug,
+          manifestUrl: series.manifest_url,
+          mode: 'smart',
+          language: cleanLanguage(series.language) ?? undefined,
+          direction: series.identification?.metadata.direction === 'vertical' ? 'vertical'
+            : series.identification?.metadata.direction === 'rtl' ? 'rtl' : 'horizontal',
+          allowAiHelp: true,
+        }),
       });
       const initial = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
@@ -3890,48 +4077,9 @@ export default function App() {
           window.clearInterval(pollTimersRef.current[timerKey]);
           delete pollTimersRef.current[timerKey];
           setReprocessingSeriesSlug(null);
-          if (status.status === 'completed' && user && profileReady) {
-            try {
-              const manifestRes = await fetchComicFile(resolveApiUrl(series.manifest_url), series.manifest_url, 'no-cache');
-              if (manifestRes.ok) {
-                const fresh = (await manifestRes.json()) as SeriesManifest;
-                const refreshed = [];
-                for (const summary of fresh.chapters || []) {
-                  const url = chapterFetchUrl(slug, summary);
-                  if (!url) continue;
-                  const chapterRes = await fetchComicFile(url, summary.data_url, 'no-cache');
-                  if (!chapterRes.ok) continue;
-                  const chapter = (await chapterRes.json()) as ChapterData;
-                  cloudChapterPanelsCacheRef.current.delete(`${slug}::${summary.chapter_id}`);
-                  refreshed.push({
-                    chapter_id: chapter.chapter_id,
-                    chapter_number: chapter.chapter_number,
-                    title: chapter.title,
-                    title_kana: chapter.title_kana,
-                    panel_count: chapter.panels.length,
-                    data_url: summary.data_url,
-                    source_uri: chapter.source_uri,
-                    has_spaced_kana: chapter.panels.some((panel) => panel.dialogues.length > 0),
-                    fullPanels: chapter.panels,
-                  });
-                }
-                if (refreshed.length > 0) {
-                  const updated = await publishUserSeriesAndChaptersAtomic(user.uid, series, refreshed);
-                  setCloudSeries((prev) => [...prev.filter((item) => item.series_slug !== slug), updated]);
-                }
-              }
-            } catch {
-              // The server files are already updated; opening the comic will read them.
-            }
-          }
-          await clearSeriesCaches(slug, activeProfileId);
-          if (status.status === 'error') {
-            setActionNotice({ message: status.error || msg('The comic could not be converted.') });
-          } else {
-            setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
-          }
-          setLibraryVisit((n) => n + 1);
-          void fetchLibrary();
+          if (status.status === 'completed') await refreshReprocessedUploadedSeries(series);
+          else if (status.status === 'error') setActionNotice({ message: status.error || msg('The comic could not be converted.') });
+          if (status.status === 'completed') setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
         } catch {
           failures += 1;
           if (failures < 20) return;
@@ -3944,14 +4092,26 @@ export default function App() {
       pollTimersRef.current[timerKey] = window.setInterval(() => void poll(), 2000);
       void poll();
     },
-    [activeProfileId, fetchLibrary, user, profileReady]
+    [refreshReprocessedUploadedSeries]
   );
 
   const handleReprocessSeries = useCallback(
     async (series: SeriesEntry) => {
       if (series.source_type === 'uploaded' && series.manifest_url.startsWith('/data/uploads/')) {
-        setReprocessingSeriesSlug(series.series_slug);
-        await handleReprocessUploadedSeries(series);
+        const language = cleanLanguage(series.language) ?? '';
+        setReprocessUploadedOptions({
+          ...defaultLocalOcrOptions,
+          ocrLanguage: language && language in languageCodes ? language : '',
+          ocrDirection: series.identification?.metadata.direction === 'vertical' ? 'vertical'
+            : series.identification?.metadata.direction === 'rtl' ? 'rtl' : 'horizontal',
+          allowCloudFallback: true,
+          allowUncertainAiFallback: true,
+          allowTextCorrection: true,
+        });
+        setReprocessUploadedStatus('');
+        setReprocessUploadedProgress(NO_PROGRESS);
+        setReprocessUploadedError('');
+        setReprocessUploaded(series);
         return;
       }
       if (!isAdmin) {
@@ -6836,6 +6996,27 @@ export default function App() {
       </nav>
 
       {/* Modals & Drawers */}
+      {reprocessUploaded && (
+        <ReprocessUploadedSheet
+          series={reprocessUploaded}
+          options={reprocessUploadedOptions}
+          onOptions={setReprocessUploadedOptions}
+          busy={reprocessUploadedBusy}
+          status={reprocessUploadedStatus}
+          progress={reprocessUploadedProgress}
+          error={reprocessUploadedError}
+          onStartLocal={() => void handleReprocessUploadedLocal()}
+          onStartAi={() => {
+            const target = reprocessUploaded;
+            setReprocessUploaded(null);
+            if (target) {
+              setReprocessingSeriesSlug(target.series_slug);
+              void handleReprocessUploadedSeries(target);
+            }
+          }}
+          onClose={() => { if (!reprocessUploadedBusy) setReprocessUploaded(null); }}
+        />
+      )}
       <DisplayDrawer
         isOpen={optionsOpen !== null}
         startPage={optionsOpen && optionsOpen !== 'menu' ? optionsOpen : undefined}

@@ -43,6 +43,7 @@ import {
   sortPanelBoxes,
 } from './src/utils/panelSplitter.ts';
 import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
+import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -70,7 +71,7 @@ import {
   renderTermsOfUseHtml,
 } from './src/utils/legalPages.ts';
 import { geminiSpeechRequest } from './src/utils/geminiSpeech.ts';
-import { cleanLanguage, ENGLISH, JAPANESE } from './src/utils/languages.ts';
+import { cleanLanguage, ENGLISH, JAPANESE, textDirection } from './src/utils/languages.ts';
 import {
   chapterDirection,
   chapterTagConfidence,
@@ -847,6 +848,8 @@ async function slicePageIntoCroppedPanels(params: {
   existingDialogues?: DialogueEntry[];
   /** The page still needs AI text, so its panels keep a link to the whole page. */
   textPending?: boolean;
+  /** The text and panel boxes came from local OCR, not AI. */
+  localOcr?: boolean;
   fallbackImageUrl: string;
   destDir: string;
   destUrlPrefix: string;
@@ -861,6 +864,7 @@ async function slicePageIntoCroppedPanels(params: {
     direction,
     existingDialogues = [],
     textPending = false,
+    localOcr = false,
     fallbackImageUrl,
     destDir,
     destUrlPrefix,
@@ -880,7 +884,7 @@ async function slicePageIntoCroppedPanels(params: {
   if (boxes.length < 2) {
     // The whole page is the panel and is shown uncropped, so page-space bubble boxes already fit it.
     return {
-      splitMode: aiResult ? 'ai' : 'none',
+      splitMode: localOcr ? 'gutter' : aiResult ? 'ai' : 'none',
       panels: [
         {
           panel_id: `${chapterId}_page_${String(pageNumber).padStart(3, '0')}_p01`,
@@ -1016,7 +1020,7 @@ async function ocrMangaPageWithGemini(
             schema: pageReadingSchema(language),
           },
           store: false,
-        }),
+        }, { timeout_ms: 45_000, retries: { strategy: 'none' } }),
         (reply) => {
           const inputTokens = reply.usage?.total_input_tokens;
           const outputTokens = reply.usage?.total_output_tokens;
@@ -1032,7 +1036,8 @@ async function ocrMangaPageWithGemini(
         err && typeof err === 'object' && 'statusCode' in err
           ? Number((err as { statusCode?: number }).statusCode)
           : 0;
-      if (status === 429 || status === 503 || status === 500) {
+      const timedOut = err instanceof Error && /timeout|timed out|ETIMEDOUT/i.test(`${err.name} ${err.message}`);
+      if (status === 429 || status === 503 || status === 500 || timedOut) {
         await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
         continue;
       }
@@ -1113,7 +1118,7 @@ async function correctOcrTextWithGemini(
           generation_config: { thinking_level: thinking },
           response_format: { type: 'text', mime_type: 'application/json', schema },
           store: false,
-        }),
+        }, { timeout_ms: 30_000, retries: { strategy: 'none' } }),
         (reply) => {
           onModelUsage?.(model, reply.usage?.total_input_tokens, reply.usage?.total_output_tokens);
           const parsed = JSON.parse(reply.output_text ?? '') as { corrections?: unknown };
@@ -1179,7 +1184,7 @@ async function askTranslator<T>(
           generation_config: { thinking_level: thinking },
           response_format: { type: 'text', mime_type: 'application/json', schema: question.schema },
           store: false,
-        }),
+        }, { timeout_ms: 30_000, retries: { strategy: 'none' } }),
         (reply) => read(reply.output_text ?? ''),
       );
     } catch (err) {
@@ -5216,6 +5221,10 @@ async function startServer() {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const seriesSlug = String(body.seriesSlug || '').trim().toLowerCase();
     const manifestUrl = String(body.manifestUrl || '').trim();
+    const mode = body.mode === 'local' ? 'local' : body.mode === 'ai' ? 'ai' : 'smart';
+    const ocrLanguage = cleanLanguage(body.language) ?? JAPANESE;
+    const ocrDirection: ServerOcrDirection = body.direction === 'vertical' || body.direction === 'rtl' ? body.direction : 'horizontal';
+    const allowAiHelp = body.allowAiHelp !== false;
     if (!SLUG_RE.test(seriesSlug)) {
       res.status(400).json({ error: 'Invalid series slug.' });
       return;
@@ -5249,12 +5258,14 @@ async function startServer() {
       res.status(202).json(running);
       return;
     }
-    if (!getGeminiClient()) {
+    const canUseAi = Boolean(getGeminiClient());
+    if (mode === 'ai' && !canUseAi) {
       res.status(503).json({ error: 'AI conversion is not available at the moment. Please try again shortly.' });
       return;
     }
-    const reservation = cloudCreditLedger.reserveCredit(user.accountId, isAdmin);
-    if (reservation.ok === false) {
+    const needsReservation = mode === 'ai' || (mode === 'smart' && allowAiHelp && canUseAi);
+    const reservation = needsReservation ? cloudCreditLedger.reserveCredit(user.accountId, isAdmin) : null;
+    if (reservation?.ok === false) {
       res.status(402).json({ code: 'CLOUD_CREDITS_EXHAUSTED', error: CREDITS_USED_UP, quota: reservation.quota });
       return;
     }
@@ -5270,8 +5281,12 @@ async function startServer() {
     void (async () => {
       let refunded = false;
       let processedPages = 0;
-      const refundIfNothingRead = () => {
-        if (refunded || processedPages > 0) return;
+      let aiUsed = false;
+      let localWorker: ServerLocalOcr | null = null;
+      const refundIfUnused = () => {
+        if (!reservation?.ok || refunded) return;
+        if (mode === 'smart' && aiUsed) return;
+        if (mode === 'ai' && processedPages > 0) return;
         refunded = true;
         cloudCreditLedger.refundPages(user.accountId, reservation.source, [], isAdmin);
       };
@@ -5293,6 +5308,8 @@ async function startServer() {
         };
         const updatedAt = Date.now();
         const revision = updatedAt.toString(36);
+        const readDirection: ReadingDirection = ocrDirection === 'rtl' || ocrDirection === 'vertical' || textDirection(ocrLanguage) === 'rtl' ? 'rtl' : 'ltr';
+        const localOcrMode = mode === 'local' || mode === 'smart';
         for (const summary of chapters) {
           const chapterId = String(summary.chapter_id || '').trim();
           if (!CHAPTER_ID_RE.test(chapterId)) {
@@ -5310,9 +5327,6 @@ async function startServer() {
           const oldPanels = (Array.isArray(chapter.panels) ? chapter.panels : [])
             .filter((panel): panel is Record<string, unknown> => Boolean(panel && typeof panel === 'object'));
           const chapterTitle = typeof chapter.title === 'string' && chapter.title ? chapter.title : chapterId;
-
-          // Whole pages are read and cut again. A processed Python comic has only panel crops, so those
-          // images are read as they are and their new lines are put directly into the existing panels.
           const wholePages = new Map<string, { file: string; pageNumber: number; replaces: number[] }>();
           const panelOnly: Array<{ index: number; file: string; pageNumber: number }> = [];
           oldPanels.forEach((panel, index) => {
@@ -5344,29 +5358,59 @@ async function startServer() {
           });
 
           let nextPanels: Array<Record<string, unknown>> = oldPanels;
-          let splitMode = typeof chapter.panel_split_mode === 'string' ? chapter.panel_split_mode : 'ai';
+          let splitMode = typeof chapter.panel_split_mode === 'string' ? chapter.panel_split_mode : mode === 'ai' ? 'ai' : 'none';
           let chapterPages = 0;
           const run: OcrRun = { readerKey: null, language: null, cost: comicCost };
+          let localMap = new Map<string, ServerLocalLine[]>();
+          if (localOcrMode) {
+            if (!localWorker) localWorker = new ServerLocalOcr(ocrLanguage);
+            const localInputs = wholePages.size > 0
+              ? await Promise.all([...wholePages.entries()].map(async ([url, info]) => ({ key: url, buffer: await fs.promises.readFile(info.file) })))
+              : await Promise.all(panelOnly.map(async (item) => ({ key: String(item.index), buffer: await fs.promises.readFile(item.file) })));
+            try {
+              localMap = await localWorker.recognize(localInputs);
+            } catch (localErr) {
+              if (mode === 'local') throw localErr;
+              localMap = new Map();
+            }
+          }
+          const needsAiFor = (itemKey: string) => {
+            if (mode === 'ai') return true;
+            if (mode !== 'smart' || !allowAiHelp || !canUseAi) return false;
+            const lines = localMap.get(itemKey);
+            return !lines || lines.length === 0 || lines.some((line) => line.confidence < 65);
+          };
+          let aiResults = new Map<string, PageReading>();
           if (wholePages.size > 0) {
-            const pageInputs = [...wholePages.entries()].map(([url, info]) => ({ key: url, buffer: () => fs.promises.readFile(info.file) }));
-            const { results } = await ocrMangaPages(pageInputs, run);
-            chapterPages = results.size;
-            const direction = chapterDirection(results.values());
+            const aiInputs = [...wholePages.entries()]
+              .filter(([url]) => needsAiFor(url))
+              .map(([url, info]) => ({ key: url, buffer: () => fs.promises.readFile(info.file) }));
+            if (aiInputs.length > 0) {
+              const { results, modelCalls } = await ocrMangaPages(aiInputs, run);
+              aiResults = results;
+              if (modelCalls > 0) aiUsed = true;
+            }
             const outputPanels = oldPanels.filter((_, index) =>
               ![...wholePages.values()].some((group) => group.replaces.includes(index)));
             let anyAiSplit = false;
             let anyGutter = false;
             for (const [url, info] of wholePages) {
-              const aiResult = results.get(url);
+              const aiResult = aiResults.get(url);
+              const localLines = localMap.get(url);
+              const localDialogues = localLines ? localLinesToDialogues(localLines, ocrLanguage, ocrDirection) : [];
               const pageBuffer = await fs.promises.readFile(info.file);
+              const effectiveAi: PageReading | undefined = aiResult ?? (localOcrMode && localMap.has(url)
+                ? { panelBoxes: [], dialogues: localDialogues, direction: readDirection }
+                : undefined);
               const sliced = await slicePageIntoCroppedPanels({
                 pageBuffer,
                 pageNumber: info.pageNumber,
                 chapterId,
                 chapterTitle,
-                aiResult,
-                direction,
-                textPending: !aiResult,
+                aiResult: effectiveAi,
+                direction: readDirection,
+                localOcr: !aiResult && Boolean(localOcrMode && localMap.has(url)),
+                textPending: !effectiveAi,
                 fallbackImageUrl: url,
                 destDir: chapterDir,
                 destUrlPrefix: `${uploadBaseUrl}/${chapterId}`,
@@ -5378,15 +5422,26 @@ async function startServer() {
             }
             nextPanels = sortRawPanelsInReadingOrder(outputPanels);
             splitMode = anyAiSplit ? 'ai' : anyGutter ? 'gutter' : 'none';
+            chapterPages = localOcrMode ? wholePages.size : aiResults.size;
           } else if (panelOnly.length > 0) {
-            const panelInputs = panelOnly.map((item) => ({ key: item.index, buffer: () => fs.promises.readFile(item.file) }));
-            const { results } = await ocrMangaPages(panelInputs, run);
-            chapterPages = results.size;
+            const aiInputs = panelOnly
+              .filter((item) => needsAiFor(String(item.index)))
+              .map((item) => ({ key: item.index, buffer: () => fs.promises.readFile(item.file) }));
+            if (aiInputs.length > 0) {
+              const { results, modelCalls } = await ocrMangaPages(aiInputs, run);
+              for (const [index, reading] of results) aiResults.set(String(index), reading);
+              if (modelCalls > 0) aiUsed = true;
+            }
             nextPanels = oldPanels.map((panel, index) => {
-              const reading = results.get(index);
-              return reading ? { ...panel, dialogues: reading.dialogues } : panel;
+              const reading = aiResults.get(String(index));
+              if (reading) return { ...panel, dialogues: reading.dialogues };
+              const localLines = localMap.get(String(index));
+              return localLines
+                ? { ...panel, dialogues: localLinesToDialogues(localLines, ocrLanguage, ocrDirection) }
+                : panel;
             });
             splitMode = typeof chapter.panel_split_mode === 'string' ? chapter.panel_split_mode : 'none';
+            chapterPages = localOcrMode ? panelOnly.length : aiResults.size;
           }
           if (chapterPages === 0) {
             job.completedChapters += 1;
@@ -5397,7 +5452,8 @@ async function startServer() {
             ...chapter,
             panels: nextPanels,
             panel_split_mode: splitMode,
-            cloud_converted: true,
+            local_ocr: localOcrMode && !aiUsed,
+            cloud_converted: aiUsed,
             updated_at: updatedAt,
           };
           await fs.promises.writeFile(dataPath, JSON.stringify(updatedChapter, null, 2), 'utf-8');
@@ -5412,20 +5468,105 @@ async function startServer() {
         };
         await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
         if (processedPages === 0) throw new Error('AI could not read the selected pages.');
-        aiCosts.comicUploaded(processedPages, comicCost);
+        if (aiUsed) aiCosts.comicUploaded(processedPages, comicCost);
+        refundIfUnused();
         job.status = 'completed';
         job.currentChapter = undefined;
         job.finishedAt = new Date().toISOString();
       } catch (err) {
-        refundIfNothingRead();
+        refundIfUnused();
         job.status = 'error';
         job.currentChapter = undefined;
         job.error = err instanceof Error ? err.message : 'The comic could not be processed.';
         job.finishedAt = new Date().toISOString();
+      } finally {
+        await localWorker?.close();
       }
     })();
 
     res.status(202).json(job);
+  });
+
+  // Save local OCR panels for an uploaded comic without calling AI.
+  app.post('/api/series/reprocess-upload-local', readAppJson, async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to process this comic.');
+    if (!user) return;
+    const isAdmin = isAdminUser(user, ADMIN_EMAILS);
+    if (!isAdmin && !enforceRateLimit(res, `reprocess-local:hr:${user.accountId}`, 30, HOUR_MS, 'Hourly reprocessing limit reached. Please try again later.')) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const seriesSlug = String(body.seriesSlug || '').trim().toLowerCase();
+    const manifestUrl = String(body.manifestUrl || '').trim();
+    if (!SLUG_RE.test(seriesSlug)) {
+      res.status(400).json({ error: 'Invalid series slug.' });
+      return;
+    }
+    const location = parseUploadUrl(manifestUrl);
+    if (!location) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    if (!uploadStore.ownsLocation(user.uid, location) && !isAdmin) {
+      res.status(403).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const seriesDir = uploadStore.dirOf(location);
+    let manifestRecord: Record<string, unknown>;
+    try {
+      manifestRecord = JSON.parse(await fs.promises.readFile(path.join(seriesDir, 'manifest.json'), 'utf-8')) as Record<string, unknown>;
+    } catch {
+      res.status(404).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const summaries = (Array.isArray(manifestRecord.chapters) ? manifestRecord.chapters : [])
+      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
+    const incoming = (Array.isArray(body.chapters) ? body.chapters : [])
+      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
+    if (incoming.length === 0) {
+      res.status(400).json({ error: 'No chapters yet.' });
+      return;
+    }
+    const byId = new Map(summaries.map((summary) => [String(summary.chapter_id), summary]));
+    const updatedAt = Date.now();
+    const savedChapters: number[] = [];
+    for (const input of incoming) {
+      const chapterId = String(input.chapter_id || '').trim();
+      const summary = byId.get(chapterId);
+      if (!summary || !CHAPTER_ID_RE.test(chapterId)) continue;
+      const panels = Array.isArray(input.panels) ? input.panels as Array<Record<string, unknown>> : [];
+      const problem = panels.length === 0 ? 'Provide the panels to split.' : panelsError(panels, Infinity);
+      if (problem) {
+        res.status(400).json({ error: problem });
+        return;
+      }
+      const chapterDir = resolveUploadFile(seriesDir, chapterId);
+      const dataPath = path.join(chapterDir, 'data.json');
+      if (!fs.existsSync(dataPath)) continue;
+      const existing = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
+      const updated = {
+        ...existing,
+        panels,
+        panel_split_mode: typeof input.panel_split_mode === 'string' ? input.panel_split_mode : existing.panel_split_mode ?? 'none',
+        local_ocr: true,
+        cloud_converted: false,
+        updated_at: updatedAt,
+      };
+      await fs.promises.writeFile(dataPath, JSON.stringify(updated, null, 2), 'utf-8');
+      summary.panel_count = panels.length;
+      summary.has_spaced_kana = panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
+      savedChapters.push(panels.length);
+    }
+    if (savedChapters.length === 0) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    const updatedManifest = {
+      ...manifestRecord,
+      generated_at: new Date().toISOString(),
+      chapters: summaries,
+    };
+    await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+    res.json({ ok: true, chapters: savedChapters.length });
   });
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
@@ -5594,7 +5735,7 @@ async function startServer() {
         const request = geminiSpeechRequest(rawText, voice, kind, language);
         const buf = await aiMetrics.run(
           { feature: 'speech', model: request.model },
-          () => audioAi.interactions.create(request),
+          () => audioAi.interactions.create(request, { timeout_ms: 60_000, retries: { strategy: 'none' } }),
           (reply) => {
             const audioData = reply.output_audio?.data;
             if (!audioData) throw new Error('No audio returned by the voice generator.');

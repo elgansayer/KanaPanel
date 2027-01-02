@@ -1,4 +1,8 @@
 import { createWorker } from 'tesseract.js';
+import { languageCodes, ocrModelForLanguage } from './localOcrLanguages';
+
+export { languageCodes };
+
 
 export interface LocalOcrBox {
   text: string;
@@ -20,16 +24,9 @@ export interface LocalOcrOptions {
   worker?: Awaited<ReturnType<typeof createBrowserOcrWorker>>;
 }
 
-export const languageCodes: Record<string, string> = {
-  ja: 'jpn', en: 'eng', zh: 'chi_sim', 'zh-hant': 'chi_tra', ko: 'kor',
-  th: 'tha', ar: 'ara', es: 'spa', fr: 'fra', de: 'deu', it: 'ita',
-  pt: 'por', ru: 'rus', vi: 'vie', hi: 'hin',
-};
-
 /** Creates a worker using the app's bundled Tesseract runtime for both full-page and crop passes. */
 export async function createBrowserOcrWorker(language: string) {
-  const code = languageCodes[language.toLowerCase()];
-  if (!code) throw new Error(`Browser OCR does not support ${language} yet.`);
+  const code = ocrModelForLanguage(language);
   const runtimeBase = `${import.meta.env.BASE_URL}tesseract/`;
   return createWorker(code, 1, {
     workerPath: `${runtimeBase}worker.min.js`,
@@ -79,5 +76,5 @@ export async function recognizeBrowserPages(
 }
 
 export function browserOcrSupports(language: string): boolean {
-  return language in languageCodes;
+  return Boolean(language.trim()) && Boolean(ocrModelForLanguage(language));
 }
