@@ -50,7 +50,8 @@ export function useComicFilter(
   const [showAll, setShowAll] = useState(false);
   const reading = series.find((comic) => comic.series_slug === activeSeriesSlug);
   // The Library holds KanaPanel's free comics, which follow the language the reader is studying.
-  const defaultLanguage = (!withFreeToggle && studyLanguage) || readerLanguage;
+  const subjectLanguage = withFreeToggle && !freeOnly ? '' : studyLanguage;
+  const defaultLanguage = subjectLanguage || (reading && seriesLanguage(reading)) || readerLanguage;
   const languages = useMemo(
     () => showAll ? [] : preference?.length ? preference : [defaultLanguage],
     [showAll, preference, defaultLanguage],
