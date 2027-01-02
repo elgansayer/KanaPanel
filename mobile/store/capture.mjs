@@ -2,22 +2,33 @@
 // KanaPanel's own comic. Build the app first: npm run sync:mobile && (cd android && ./gradlew assembleDebug)
 //   npm run store:pictures            phone and both tablet sizes
 //   npm run store:pictures -- phone   one size
-//   npm run store:video               the video for the front page, and a wide one for YouTube
-// KANAPANEL_PROMO_OUTPUT takes the full output path for the wide video.
+//   npm run store:video               vertical video, poster, and wide promo video in the output directory
+// Options:
+//   --out <dir>                       output directory (or KANAPANEL_STORE_OUTPUT; defaults to site/)
+//   KANAPANEL_PROMO_OUTPUT            optional explicit destination path for the wide promo video
+//   --overwrite                       allow replacing an existing wide video outside the output directory
+//                                     (or set KANAPANEL_PROMO_OVERWRITE=1)
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright-core';
 import sharp from 'sharp';
+import { parseStoreArgs, resolveVideoOutputs } from './capturePaths.mjs';
 import { APP, SCREENS, chooseComicLanguage, setFreeComicFilter, startEmulator } from './emulator.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const at = (...p) => path.join(root, ...p);
 const images = at('fastlane/metadata/android/en-GB/images');
 const FOLDERS = { phone: 'phoneScreenshots', 'tablet-7': 'sevenInchScreenshots', 'tablet-10': 'tenInchScreenshots' };
-const [what, only] = process.argv.slice(2);
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-store-'));
+const { what, only, outDir, overwrite } = parseStoreArgs(process.argv.slice(2));
+const videoOutputs = what === 'video' ? resolveVideoOutputs({ root, outDir, overwrite }) : null;
+const tmp = videoOutputs
+  ? (() => {
+    fs.mkdirSync(videoOutputs.outputDir, { recursive: true });
+    return fs.mkdtempSync(path.join(videoOutputs.outputDir, '.capture-tmp-'));
+  })()
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'kanapanel-store-'));
 process.once('exit', () => fs.rmSync(tmp, { recursive: true, force: true }));
 
 const phone = await startEmulator({ port: Number(process.env.PORT) || 5584 });
@@ -244,9 +255,11 @@ async function video() {
 
   const ffmpeg = (...args) => execFileSync('ffmpeg', ['-v', 'error', '-y', ...args], { stdio: 'inherit' });
   const h264 = (crf) => ['-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart'];
-  ffmpeg('-i', raw, '-vf', 'fps=30,scale=720:-2', '-an', ...h264(27), at('site/app.mp4'));
+  const { vertical, poster, wide } = videoOutputs;
+  fs.mkdirSync(path.dirname(wide), { recursive: true });
+  ffmpeg('-i', raw, '-vf', 'fps=30,scale=720:-2', '-an', ...h264(27), vertical);
   ffmpeg('-ss', String(captions[2][0]), '-i', raw, '-frames:v', '1', path.join(tmp, 'poster.png'));
-  await sharp(path.join(tmp, 'poster.png')).resize(720).webp({ quality: 84 }).toFile(at('site/app-video.webp'));
+  await sharp(path.join(tmp, 'poster.png')).resize(720).webp({ quality: 84 }).toFile(poster);
 
   // The wide one has the phone on the right and says what is happening on the left
   const cards = captions.map(([from, text], i) => ({ from, to: captions[i + 1]?.[0] ?? 999, text, file: path.join(tmp, `card-${i}.png`) }));
@@ -256,11 +269,10 @@ async function video() {
     <div style="position:absolute;left:1236px;top:36px;width:584px;height:1008px;border-radius:60px;background:#000"></div>`;
   await Promise.all(cards.map(({ file, text }) => draw(file, 1920, 1080, card(text))));
   const layers = cards.map(({ from, to }, i) => `[v${i}][${i + 1}]overlay=enable='between(t,${from},${to})'[v${i + 1}]`);
-  const wide = process.env.KANAPANEL_PROMO_OUTPUT || path.join(os.homedir(), 'kanapanel-promo.mp4');
   ffmpeg('-i', raw, ...cards.flatMap(({ file }) => ['-i', file]), '-filter_complex',
     `color=0xffe600:s=1920x1080:r=30[v0];${layers.join(';')};[0]fps=30,scale=-2:960[app];[v${cards.length}][app]overlay=1258:60:shortest=1`,
     '-an', ...h264(18), wide);
-  console.log(`site/app.mp4 and ${wide}`);
+  console.log(`${vertical}, ${poster}, and ${wide}`);
 }
 
 try {
