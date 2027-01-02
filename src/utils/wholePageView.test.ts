@@ -99,14 +99,14 @@ test('the whole page view follows a bookmark target and keeps wordless pages tra
   assert.doesNotMatch(app, /chapterData\.panels\[shown\]/, 'DOM position is not used as a chapter panel index');
 });
 
-test('the chapter bar offers the whole page layout', () => {
+test('the chapter menu offers the whole page layout', () => {
   const source = fs.readFileSync('src/components/ChapterBar.tsx', 'utf8');
-  assert.match(source, /['"]reader-mode-whole-page['"]/, 'the whole page layout has its own button');
+  assert.doesNotMatch(source, /['"]reader-mode-whole-page['"]/, 'the toolbar has no duplicate Whole page button');
   assert.match(source, /['"]reader-mode-stream['"]/, 'the scroll layout is still there');
   assert.match(source, /['"]reader-mode-panel-lab['"]/, 'Panel Lab is still there');
   assert.match(source, /['"]reader-mode-switch['"]/, 'the small screen switch is unchanged');
   assert.match(source, /['"]chapter-more-layout['"]/, 'the small screen layout toggle is preserved');
-  assert.match(source, /['"]chapter-more-whole-page['"]/, 'a small screen has its own Whole page choice');
+  assert.match(source, /['"]chapter-more-whole-page['"]/, 'Whole page is available in More on any screen');
 });
 
 test('the whole page layout falls back to the scrolling panels on a page without an image', () => {
