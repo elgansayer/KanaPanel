@@ -205,6 +205,7 @@ const comics = async (tab) => {
 const library = async (tab) => {
   await tab.goto(`${site}/app/library`);
   await tab.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+  await showFreeComics(tab);
   await openComicFilters(tab);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await closeComicFilters(tab);
@@ -292,9 +293,10 @@ try {
   assert.equal(gallery.status(), 200, 'the signed-in reader can fetch published stories');
   assert.ok((await gallery.json()).some(story => story.editions.some(edition => edition.slug === slug)),
     'the published Thai edition is in the gallery response');
+  await showFreeComics(writer);
   await openComicFilters(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
-  await showFreeComics(writer);
+  await closeComicFilters(writer);
   await writer.getByTestId(`gallery-card-${slug}`).getByRole('button').first().click();
   const guide = writer.getByTestId(`gallery-guide-${slug}`);
   await guide.getByRole('heading', { name: 'A gentle first read' }).waitFor();
@@ -307,9 +309,10 @@ try {
   await writer.waitForFunction(src => [...document.images].some(img => img.src.endsWith(src) && img.naturalWidth > 0), `${base}/panel_1.webp`);
   step('a newly published Thai story opens with its panels after sign-in');
   await comics(writer);
+  await showFreeComics(writer);
   await openComicFilters(writer);
   await writer.getByTestId('comic-language-picker').selectOption('th');
-  await showFreeComics(writer);
+  await closeComicFilters(writer);
   await openComicFilters(writer);
   const collections = writer.getByTestId('comic-collection-picker');
   await collections.selectOption({ label: 'Start with cats' });
@@ -329,9 +332,6 @@ try {
   assert.equal(await writer.getByTestId('gallery-card-free-hello-cat-th').count(), 0);
   await writer.getByRole('button', { name: 'Remove tag Food' }).click();
   await writer.getByRole('button', { name: 'Clear collection filter' }).click();
-  await openComicFilters(writer);
-  await writer.getByTestId('comic-free-filter').click();
-  await closeComicFilters(writer);
   await upload(writer, await comic('shared-cat', sharedTitle, 1, 'ltr'), true);
   await comics(writer);
   await upload(writer, await comic('private-cat', 'Private Cat'), false);
