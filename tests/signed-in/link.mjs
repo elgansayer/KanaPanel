@@ -209,10 +209,10 @@ try {
   await back.context().close();
 
   const retryTab = await newReader();
-  const ocrFailure = 'Cloud Gemini OCR failed: AI could not read the selected pages.';
+  const ocrFailure = 'AI could not read the selected pages.';
+  const ocrResponse = { status: 502, json: { error: `Cloud Gemini OCR failed: ${ocrFailure}` } };
   const conversionPath = '**/api/series/convert-chapter';
-  await retryTab.route(conversionPath, (route) =>
-    route.fulfill({ status: 502, json: { error: ocrFailure } }), { times: 1 });
+  await retryTab.route(conversionPath, (route) => route.fulfill(ocrResponse), { times: 1 });
   await addLink(retryTab, 321);
   const notice = retryTab.getByTestId('action-notice-banner');
   await notice.getByText(ocrFailure, { exact: true }).waitFor();
@@ -220,20 +220,21 @@ try {
   assert.equal(await status.getAttribute('role'), 'status');
   assert.equal(await status.textContent(), ocrFailure);
   assert.equal(await retryTab.getByRole('alert').filter({ hasText: ocrFailure }).count(), 0);
-  await notice.getByRole('button', { name: 'Close message' }).click();
-  await notice.waitFor({ state: 'detached' });
 
   assert.equal(await retryTab.getByTestId('convert-chapter-cloud-btn').count(), 0);
   await retryTab.getByTestId('chapter-more-btn').click();
   const menu = retryTab.getByTestId('chapter-more');
   const readWithAi = menu.getByRole('button', { name: 'Read with AI', exact: true });
-  await retryTab.route(conversionPath, (route) =>
-    route.fulfill({ status: 502, json: { error: ocrFailure } }), { times: 1 });
-  const retried = retryTab.waitForRequest((request) => request.url().endsWith('/api/series/convert-chapter'));
+  const { promise: retried, resolve: holdRetry } = Promise.withResolvers();
+  await retryTab.route(conversionPath, holdRetry, { times: 1 });
   await readWithAi.click();
-  await retried;
+  const retry = await retried;
   await menu.waitFor({ state: 'detached' });
+  await notice.waitFor({ state: 'detached' });
+  await retry.fulfill(ocrResponse);
   await notice.getByText(ocrFailure, { exact: true }).waitFor();
+  await notice.getByRole('button', { name: 'Close message' }).click();
+  await notice.waitFor({ state: 'detached' });
   await retryTab.context().close();
   step('the chapter menu retries Read with AI and OCR failures appear as dismissible notices');
 
