@@ -1016,7 +1016,7 @@ async function ocrMangaPageWithGemini(
             schema: pageReadingSchema(language),
           },
           store: false,
-        }),
+        }, { timeout_ms: 45_000, retries: { strategy: 'none' } }),
         (reply) => {
           const inputTokens = reply.usage?.total_input_tokens;
           const outputTokens = reply.usage?.total_output_tokens;
@@ -1032,7 +1032,8 @@ async function ocrMangaPageWithGemini(
         err && typeof err === 'object' && 'statusCode' in err
           ? Number((err as { statusCode?: number }).statusCode)
           : 0;
-      if (status === 429 || status === 503 || status === 500) {
+      const timedOut = err instanceof Error && /timeout|timed out|ETIMEDOUT/i.test(`${err.name} ${err.message}`);
+      if (status === 429 || status === 503 || status === 500 || timedOut) {
         await new Promise((r) => setTimeout(r, 2500 * (attempt + 1)));
         continue;
       }
@@ -1113,7 +1114,7 @@ async function correctOcrTextWithGemini(
           generation_config: { thinking_level: thinking },
           response_format: { type: 'text', mime_type: 'application/json', schema },
           store: false,
-        }),
+        }, { timeout_ms: 30_000, retries: { strategy: 'none' } }),
         (reply) => {
           onModelUsage?.(model, reply.usage?.total_input_tokens, reply.usage?.total_output_tokens);
           const parsed = JSON.parse(reply.output_text ?? '') as { corrections?: unknown };
@@ -1179,7 +1180,7 @@ async function askTranslator<T>(
           generation_config: { thinking_level: thinking },
           response_format: { type: 'text', mime_type: 'application/json', schema: question.schema },
           store: false,
-        }),
+        }, { timeout_ms: 30_000, retries: { strategy: 'none' } }),
         (reply) => read(reply.output_text ?? ''),
       );
     } catch (err) {
@@ -5594,7 +5595,7 @@ async function startServer() {
         const request = geminiSpeechRequest(rawText, voice, kind, language);
         const buf = await aiMetrics.run(
           { feature: 'speech', model: request.model },
-          () => audioAi.interactions.create(request),
+          () => audioAi.interactions.create(request, { timeout_ms: 60_000, retries: { strategy: 'none' } }),
           (reply) => {
             const audioData = reply.output_audio?.data;
             if (!audioData) throw new Error('No audio returned by the voice generator.');
