@@ -6732,7 +6732,7 @@ export default function App() {
               }}
             >
               <Icon className="size-[var(--ui-control-icon-size)] shrink-0" aria-hidden="true" />
-              <span className="max-w-full text-center text-sm font-bold leading-tight">
+              <span className="min-w-0 max-w-full text-center text-sm font-bold leading-tight wrap-anywhere">
                 {tab.label}
               </span>
             </Button>
