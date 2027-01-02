@@ -45,7 +45,8 @@ import {
 import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
 import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
 import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
-import { parseLocalReprocessChapters } from './src/utils/reprocessLocal.ts';
+import { CHAPTER_ID_RE } from './src/utils/reprocessLocal.ts';
+import { applyLocalReprocess } from './src/server/reprocessLocalStore.ts';
 import { writeFileAtomic } from './src/utils/atomicWrite.ts';
 import { keepUnreplacedPanels } from './src/utils/reprocessPanels.ts';
 import {
@@ -319,7 +320,6 @@ function enforceRateLimit(
 }
 
 const SLUG_RE = /^[a-z0-9-]{2,60}$/;
-const CHAPTER_ID_RE = /^[a-zA-Z0-9_-]{1,80}$/;
 const ALLOWED_UPLOAD_EXTS = new Set(['.json', '.webp', '.jpg', '.jpeg', '.png']);
 const USER_AGENT =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36';
@@ -5528,54 +5528,12 @@ async function startServer() {
       res.status(404).json({ error: 'This comic is no longer available.' });
       return;
     }
-    const summaries = (Array.isArray(manifestRecord.chapters) ? manifestRecord.chapters : [])
-      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
-    const byId = new Map(summaries.map((summary) => [String(summary.chapter_id), summary]));
-    const knownIds = new Set([...byId.keys()].filter((id) => CHAPTER_ID_RE.test(id)));
-    const parsed = parseLocalReprocessChapters(body.chapters, knownIds);
-    if (parsed.ok === false) {
-      res.status(400).json({ error: parsed.error });
+    const applied = await applyLocalReprocess(seriesDir, manifestRecord, body.chapters);
+    if (applied.ok === false) {
+      res.status(400).json({ error: applied.error });
       return;
     }
-    const updatedAt = Date.now();
-    const updates: Array<{ dataPath: string; summary: Record<string, unknown>; existing: Record<string, unknown>; input: typeof parsed.chapters[number] }> = [];
-    for (const input of parsed.chapters) {
-      const summary = byId.get(input.chapter_id);
-      if (!summary) continue;
-      const chapterDir = resolveUploadFile(seriesDir, input.chapter_id);
-      const dataPath = path.join(chapterDir, 'data.json');
-      if (!fs.existsSync(dataPath)) continue;
-      try {
-        const existing = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
-        updates.push({ dataPath, summary, existing, input });
-      } catch {
-        // Leave a damaged chapter alone rather than partially rewriting the comic.
-      }
-    }
-    if (updates.length === 0) {
-      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
-      return;
-    }
-    for (const { dataPath, summary, existing, input } of updates) {
-      const updated = {
-        ...existing,
-        panels: input.panels,
-        panel_split_mode: input.panel_split_mode ?? existing.panel_split_mode ?? 'none',
-        local_ocr: true,
-        cloud_converted: false,
-        updated_at: updatedAt,
-      };
-      await writeFileAtomic(dataPath, JSON.stringify(updated, null, 2));
-      summary.panel_count = input.panels.length;
-      summary.has_spaced_kana = input.panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
-    }
-    const updatedManifest = {
-      ...manifestRecord,
-      generated_at: new Date().toISOString(),
-      chapters: summaries,
-    };
-    await writeFileAtomic(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2));
-    res.json({ ok: true, chapters: updates.length });
+    res.json({ ok: true, chapters: applied.chapters });
   });
 
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
