@@ -821,6 +821,8 @@ export default function App() {
     /** A place that the notice offers to open. */
     goTo?: SeriesProgressRecord;
     requiresAuth?: boolean;
+    /** Stays visible while the reader decides how to recover. */
+    untilDismissed?: boolean;
     /** A new version of the website that opens when the page is loaded again. */
     newVersion?: boolean;
   } | null>(null);
@@ -938,7 +940,6 @@ export default function App() {
     seriesSummary: [],
   });
   const [chapterConverting, setChapterConverting] = useState(false);
-  const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
@@ -1391,7 +1392,7 @@ export default function App() {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
         setChapterConverting(false);
-        setChapterConvertError(null);
+        setActionNotice((current) => current?.untilDismissed ? null : current);
         setConversionProgress(NO_PROGRESS);
         setCustomChaptersBySeries({});
         savedUntranslatedRef.current.clear();
@@ -2218,7 +2219,7 @@ export default function App() {
   const [dismissedVersions, setDismissedVersions] = useState(0);
   // Loading the page again would stop these
   const working = isUploadModalOpen || chapterConverting || splittingPanels || batchConvertState.status === 'running';
-  const notice: typeof actionNotice = inspectionTarget
+  const notice: typeof actionNotice = inspectionTarget && !actionNotice?.untilDismissed
     ? null
     : (actionNotice ??
       (authError
@@ -2240,7 +2241,7 @@ export default function App() {
   const noticeText = notice?.message;
   const passiveOfflineNotice = noticeText === OFFLINE_NOTICE;
   useEffect(() => {
-    if (!noticeText || notice?.newVersion) return;
+    if (!noticeText || notice?.newVersion || notice?.untilDismissed) return;
     const timer = window.setTimeout(dismissNotice, noticeMs);
     return () => window.clearTimeout(timer);
   }, [actionNotice, noticeText, noticeMs]);
@@ -3897,6 +3898,12 @@ export default function App() {
     }
   }, []);
 
+  const announceConversionFailure = useCallback(async (message: string, isCurrent: () => boolean, requiresAuth = false) => {
+    if (!isCurrent()) return;
+    if (!requiresAuth && await notifyInBackground(t('Conversion stopped'), t(message))) return;
+    if (isCurrent()) setActionNotice({ message, requiresAuth, untilDismissed: true });
+  }, []);
+
   /** `waitingJobId` is a conversion that was started before the page was closed. */
   const handleConvertCurrentChapterCloud = useCallback(async (waitingJobId?: string) => {
     if (!activeSeries || !chapterData?.source_uri) return;
@@ -3911,7 +3918,6 @@ export default function App() {
     const jobId = waitingJobId ?? crypto.randomUUID();
     rememberConversion(chapterKey, jobId);
     setChapterConverting(true);
-    setChapterConvertError(null);
     try {
       if (waitingJobId) setConversionProgress(NO_PROGRESS);
       const waited = waitingJobId ? await waitForConversion(waitingJobId, showProgress) : undefined;
@@ -3960,11 +3966,7 @@ export default function App() {
       if (!isCurrentProfile()) return;
       if (!res.ok) {
         const errMsg = payload.error || msg('The conversion did not work.');
-        if (res.status === 401 || res.status === 429) {
-          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
-        }
-        setChapterConvertError(errMsg);
-        void notifyInBackground(t('Conversion stopped'), errMsg);
+        void announceConversionFailure(errMsg, isCurrentProfile, res.status === 401);
         return;
       }
       const merged = mergeChapterReaderEdits(normalizeChapterData(payload as ChapterData), chapterData);
@@ -3992,12 +3994,12 @@ export default function App() {
         void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }), isCurrentProfile);
       }
     } catch (err) {
-      if (isCurrentProfile()) setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
+      void announceConversionFailure(err instanceof Error ? err.message : t('The conversion did not work.'), isCurrentProfile);
     } finally {
       forgetConversion(chapterKey, jobId);
       if (isCurrentProfile()) setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, user]);
+  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, announceConversionFailure, saveChapterToAccount, settings.readerLanguage, user]);
 
   // A conversion that was running when the page was closed
   useEffect(() => {
@@ -4023,6 +4025,11 @@ export default function App() {
     if (!chapterData || chapterData.panels.length === 0) return;
     const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
     const isOpen = () => openChapterRef.current === `${slug}::${chapterData.chapter_id}`;
+    const isCurrentProfile = () => auth.currentUser?.uid === user?.uid && hydratedProfileIdRef.current === activeProfileId;
+    const reportFailure = (message: string, requiresAuth = false) => {
+      if (!auto) void announceConversionFailure(message, isCurrentProfile, requiresAuth);
+      else if (isOpen() && isCurrentProfile()) setSplitError(message);
+    };
     const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id)?.data_url ?? '';
     setConversionProgress(NO_PROGRESS);
     setSplittingPanels(true);
@@ -4098,14 +4105,11 @@ export default function App() {
       };
       if (!res.ok) {
         const errMsg = payload.error || msg('Could not cut the pages into panels.');
-        if (res.status === 401 || res.status === 429) {
-          if (!auto) setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
-        }
-        if (isOpen()) setSplitError(errMsg);
+        reportFailure(errMsg, res.status === 401);
         return;
       }
       if (!Array.isArray(payload.panels) || payload.panels.length === 0) {
-        setSplitError(t('No panels were returned for this chapter.'));
+        reportFailure(t('No panels were returned for this chapter.'));
         return;
       }
       const mergedSplit = mergeChapterReaderEdits(
@@ -4130,26 +4134,25 @@ export default function App() {
           ),
         });
       }
-      if (!isOpen()) {
-        // The reader went on to another chapter; the panels are only saved
-      } else if (payload.notice) {
-        setSplitError(payload.notice);
-      } else if (payload.aiFailedPages) {
-        setSplitError(plural(payload.aiFailedPages, 'Text on {count} page could not be read. Try again in a few minutes.', 'Text on {count} pages could not be read. Try again in a few minutes.'));
-      }
+      const warning = payload.notice || (payload.aiFailedPages
+        ? plural(payload.aiFailedPages, 'Text on {count} page could not be read. Try again in a few minutes.', 'Text on {count} pages could not be read. Try again in a few minutes.')
+        : null);
       if (isOpen()) setChapterData(nextChapter);
-      if (!auto) void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }));
+      if (warning) reportFailure(warning);
+      else if (!auto && mergedSplit.conflicts === 0) {
+        void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }), isCurrentProfile);
+      }
       addCustomChapters(slug, [nextChapter]);
       setEditedChapter(slug, nextChapter, activeProfileId);
       if (!(await saveChapterToAccount(nextChapter, savedDataUrl)) && isOpen()) {
         setSplitError(t('Panels are cut on this device, but could not be saved to your account.'));
       }
     } catch (err) {
-      if (isOpen()) setSplitError(err instanceof Error ? err.message : t('Panel splitting request failed.'));
+      reportFailure(err instanceof Error ? err.message : t('Panel splitting request failed.'));
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, readerSettings.panelOrder]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, announceConversionFailure, saveChapterToAccount, settings.readerLanguage, readerSettings.panelOrder]);
 
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
@@ -5119,6 +5122,8 @@ export default function App() {
     !settings.hideTranslationUntilTapped && Boolean(chapterData) &&
     chapterDataSlug === activeSeries?.series_slug && chapterData?.chapter_id === currentChapterId &&
     !chapterConverting && !splittingPanels;
+  const canReadChapterWithAi = chapterData?.is_live_scraped && !chapterData.requires_purchase &&
+    chapterData.source_uri && chapterDataSlug === activeSeries?.series_slug && chapterData.chapter_id === currentChapterId;
 
   // Each answer starts the next batch for the chapter the reader is viewing.
   useEffect(() => {
@@ -6261,6 +6266,9 @@ export default function App() {
                       : undefined
                   }
                   findingChapters={activeScrapeJob?.status === 'running'}
+                  readWithAi={canReadChapterWithAi
+                    ? { start: () => void handleConvertCurrentChapterCloud(), converting: chapterConverting }
+                    : undefined}
                 />
 
                 {comicViewMode !== 'panel-lab' && offlineControls}
@@ -6275,32 +6283,7 @@ export default function App() {
                   </p>
                 )}
 
-                {chapterData?.is_live_scraped && !chapterData.requires_purchase && chapterData.source_uri && (
-                  <div className="pt-1 space-y-2">
-                    <Button variant="primary"
-                      type="button"
-                      disabled={chapterConverting}
-                      onClick={() => void handleConvertCurrentChapterCloud()}
-                      data-testid="convert-chapter-cloud-btn"
-                    >
-                      <RefreshCw
-                        className={chapterConverting ? 'animate-spin' : undefined}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {chapterConverting
-                          ? t('Converting...')
-                          : t('Read with AI')}
-                      </span>
-                    </Button>
-                    {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
-                    {chapterConvertError && (
-                      <p role="alert" className="text-sm font-bold">
-                        {t(chapterConvertError)}
-                      </p>
-                    )}
-                  </div>
-                )}
+                {chapterConverting && canReadChapterWithAi && <ConversionProgressBar progress={conversionProgress} canLeave />}
               </div>
 
               {/* Loading / Error / Paywalled / Vertical Panel Stream */}
@@ -6820,7 +6803,7 @@ export default function App() {
         settings={settings}
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
-        speechNotice={actionNotice}
+        speechNotice={actionNotice?.untilDismissed ? null : actionNotice}
         wordBoundaryEditor={inspectedDialogue && wordBoundaryLocation ? (
           <WordBoundaryEditor line={inspectedDialogue} onSave={handleSaveWordBoundaries} />
         ) : null}
@@ -6835,7 +6818,7 @@ export default function App() {
         onClose={() => {
           ++wordTranslateReqRef.current;
           setInspectionTarget(null);
-          setActionNotice(null);
+          setActionNotice((current) => current?.untilDismissed ? current : null);
         }}
       />
 

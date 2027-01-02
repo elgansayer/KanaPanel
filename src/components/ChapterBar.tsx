@@ -58,6 +58,7 @@ interface ChapterBarProps {
   /** Absent when the comic does not come from a publisher's site. */
   onFindChapters?: () => void;
   findingChapters: boolean;
+  readWithAi?: { start: () => void; converting: boolean };
 }
 
 /**
@@ -88,6 +89,7 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   onOpenChapters,
   onFindChapters,
   findingChapters,
+  readWithAi,
 }) => {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -98,11 +100,12 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
   };
   const plain = { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' };
   const row = 'w-full min-h-[56px] px-4 py-2 rounded-xl border text-base font-bold flex items-center gap-3 text-start disabled:opacity-50';
-  const item = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, on?: boolean) => (
+  const item = (Icon: LucideIcon, label: string, testId: string, onClick: () => void, on?: boolean, disabled?: boolean) => (
     <Button variant="unstyled"
       type="button"
       data-testid={testId}
       aria-pressed={on}
+      disabled={disabled}
       onClick={() => {
         onClick();
         setMoreOpen(false);
@@ -212,6 +215,14 @@ export const ChapterBar: React.FC<ChapterBarProps> = ({
           }
         >
           <div className="space-y-2">
+            {readWithAi && item(
+              RefreshCw,
+              readWithAi.converting ? t('Converting...') : t('Read with AI'),
+              'convert-chapter-cloud-btn',
+              readWithAi.start,
+              undefined,
+              readWithAi.converting,
+            )}
             {onToggleTranscript && item(FileText, transcriptOpen ? t('Return to pages') : t('Chapter transcript'), 'reader-transcript-btn', onToggleTranscript)}
             {pageFit && (
               <>
