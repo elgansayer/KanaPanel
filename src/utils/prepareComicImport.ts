@@ -38,7 +38,10 @@ export function conversionFiles(source: ImportSource): File[] {
   return pdf ? [pdf] : [];
 }
 
-export function isUnprocessedImport(source: ImportSource) {
+export function isUnprocessedImport(source: ImportSource & { processedArchive?: boolean }) {
+  if (source.kind === 'archive') {
+    return source.processedArchive !== true && !source.files.some((file) => /\.mokuro$/i.test(file.name));
+  }
   return source.kind === 'pdf' || (source.kind === 'pages' && !source.files.some((file) => /\.mokuro$/i.test(file.name)));
 }
 

@@ -13,7 +13,7 @@ import { ConversionProgressBar } from './ConversionProgressBar';
 import { Sheet } from './Sheet';
 import { readProcessedComicImage, type PreparedComic } from '../utils/processedComic';
 import { mainLanguage } from '../utils/comicLine';
-import { UNKNOWN_LANGUAGE } from '../utils/languages';
+import { cleanLanguage, UNKNOWN_LANGUAGE } from '../utils/languages';
 import { msg, plural, t } from '../i18n/messages';
 import { downloadComic } from '../native/downloadComic';
 import { FolderImport, ImportPreview, ImportQueueList, ImportRecoveryNotice, useImportDuplicateReview, useImportDrop } from './ImportReview';
@@ -418,6 +418,45 @@ export function UploadPipelineModal({
     }
   }
 
+  async function runServerSmartReprocess(
+    seriesSlug: string,
+    manifestUrl: string,
+    language: string,
+    direction: string,
+    signal: AbortSignal,
+  ) {
+    const headers = await getFirebaseAuthHeaders(profileUid ?? undefined, signal);
+    const res = await fetch(resolveApiUrl('/api/series/reprocess-upload'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({
+        seriesSlug,
+        manifestUrl,
+        mode: 'smart',
+        language,
+        direction,
+        allowAiHelp: true,
+      }),
+      signal,
+    });
+    const started = await res.json().catch(() => ({})) as { error?: string };
+    if (!res.ok) throw new Error(started.error || t('The comic could not be converted.'));
+    for (let attempt = 0; attempt < 600; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      signal.throwIfAborted();
+      const statusRes = await fetch(
+        resolveApiUrl(`/api/series/reprocess-upload-status?seriesSlug=${encodeURIComponent(seriesSlug)}`),
+        { cache: 'no-store', headers: await getFirebaseAuthHeaders(profileUid ?? undefined, signal), signal }
+      );
+      if (!statusRes.ok) continue;
+      const status = await statusRes.json() as { status?: string; error?: string; totalChapters?: number; completedChapters?: number };
+      if (status.totalChapters) setProgress({ done: status.completedChapters ?? 0, total: status.totalChapters });
+      if (status.status === 'completed') return;
+      if (status.status === 'error') throw new Error(status.error || t('The comic could not be converted.'));
+    }
+    throw new Error(t('The connection to KanaPanel was lost. Please try again.'));
+  }
+
   async function upload(item: ImportItem, signal: AbortSignal, target?: SeriesEntry, ocr?: LocalOcrOptions): Promise<UploadedPipelineResult | undefined> {
     if (!profileUid) throw new Error(t('Upload failed.'));
     assertFirebaseAccount(profileUid, signal);
@@ -429,8 +468,9 @@ export function UploadPipelineModal({
     const publisher = target ? target.source_publisher ?? '' : details.metadata.publisher?.trim().slice(0, 160) ?? '';
     const chapterNumber = importChapterNumber(details);
     const volume = validVolume(details.metadata.volume);
-    const endpoint = item.ai ? '/api/upload/cloud-ocr' : '/api/upload/processed';
-    const kind = item.ai ? 'ai' : 'processed';
+    const archiveAi = Boolean(item.ai && item.kind === 'archive' && isUnprocessedImport(item));
+    const endpoint = item.ai && !archiveAi ? '/api/upload/cloud-ocr' : '/api/upload/processed';
+    const kind = item.ai && !archiveAi ? 'ai' : 'processed';
     const attempted = item.attempted?.includes(kind) ?? false;
     const backgroundQuote = item.backgroundQuote;
     const jobId = backgroundId(item);
@@ -462,7 +502,13 @@ export function UploadPipelineModal({
         form.append('sourcePublisher', publisher);
         form.append('startUrl', sourceUrl);
         form.append('language', readerLanguage);
-        if (item.ai) {
+        if (archiveAi) {
+          await withPreparedComicImport(item, cleanTitle, { signal }, async (comic) => {
+            sourceUrl = target?.start_url ?? comic.sourceUrl;
+            form.set('startUrl', sourceUrl);
+            await appendProcessed(form, renumberImportedComic(comic, chapterNumber, volume), signal);
+          });
+        } else if (item.ai) {
           form.append('deferTranslation', 'true');
           form.append('chapterNumber', String(chapterNumber));
           if (volume) form.append('volume', String(volume));
@@ -500,7 +546,7 @@ export function UploadPipelineModal({
         queue.patch(item.id, { uploadSlug: slug, appendToExisting: item.appendToExisting, backgroundQuote });
         await queue.markAttempt(item.id, kind, true);
         assertFirebaseAccount(profileUid, signal);
-        if (item.ai && backgroundQuote === undefined) return runConversion(endpoint, { body: form }, setProgress, true, undefined, { uid: profileUid, signal });
+        if (item.ai && !archiveAi && backgroundQuote === undefined) return runConversion(endpoint, { body: form }, setProgress, true, undefined, { uid: profileUid, signal });
         const headers = await getFirebaseAuthHeaders(profileUid, signal);
         assertFirebaseAccount(profileUid, signal);
         return fetch(resolveApiUrl(endpoint), { method: 'POST', headers, body: form, signal });
@@ -530,7 +576,35 @@ export function UploadPipelineModal({
       throw new Error(t('Choose how to handle this duplicate.'));
     }
     if (!response.ok) throw new Error(payload.error || t('Upload failed.'));
-    const chapters = payload.chapters as UploadedPipelineResult['chapters'];
+    let chapters = payload.chapters as UploadedPipelineResult['chapters'];
+    if (archiveAi) {
+      const language = cleanLanguage(details.metadata.language) ?? readerLanguage;
+      const direction = details.metadata.direction === 'vertical' ? 'vertical'
+        : details.metadata.direction === 'rtl' ? 'rtl' : 'horizontal';
+      await runServerSmartReprocess(payload.seriesSlug, payload.manifestUrl, language, direction, signal);
+      const auth = await getFirebaseAuthHeaders(profileUid ?? undefined, signal);
+      const manifestRes = await fetch(resolveApiUrl(payload.manifestUrl), { headers: auth, cache: 'no-cache', signal });
+      if (manifestRes.ok) {
+        const freshManifest = await manifestRes.json() as SeriesManifest;
+        const freshChapters = [];
+        for (const summary of freshManifest.chapters || []) {
+          const dataUrl = resolveApiUrl(summary.data_url);
+          const chapterRes = await fetch(dataUrl, { headers: auth, cache: 'no-cache', signal });
+          if (!chapterRes.ok) continue;
+          const freshChapter = await chapterRes.json() as ChapterData;
+          freshChapters.push({
+            ...freshChapter,
+            data_url: summary.data_url,
+            has_spaced_kana: freshChapter.panels.some((panel) => panel.dialogues.length > 0),
+          });
+        }
+        if (freshChapters.length > 0) {
+          chapters = freshChapters;
+          payload.manifest = freshManifest;
+          payload.manifest.chapters = freshManifest.chapters;
+        }
+      }
+    }
     const series: SeriesEntry = {
       series_slug: payload.seriesSlug,
       english_title: cleanTitle,
@@ -752,6 +826,13 @@ export function UploadPipelineModal({
   const canRecoverAi = (item: ImportItem) => Boolean(item.attempted?.includes('ai')) || uploadedAwaitingPublish.current.has(item.id);
   const activeRecoveringAi = Boolean(active?.attempted?.includes('ai'));
   const canUseAi = Boolean(active && isUnprocessedImport(active) && active.duplicate?.kind !== 'replace' && active.duplicate?.kind !== 'metadata');
+  // An unprocessed PDF or archive is converted by default. Showing untouched pages stays an explicit choice.
+  useEffect(() => {
+    if (!active || active.state !== 'ready' || !canUseAi || availableOcr(active)) return;
+    if (!isSignedIn || !online || active.attempted?.length) return;
+    if (localModes[active.id] !== undefined || active.ai) return;
+    queue.patch(active.id, { ai: true });
+  }, [active, canUseAi, isSignedIn, online, localModes, queue]);
   const selectedPages = active?.kind === 'pages' ? importPageFiles(active).length : 0;
   const canUseBackground = Boolean(canUseAi && active?.ai && !activeRecoveringAi && !ownKey && background?.enabled &&
     background.quote !== null && selectedPages && selectedPages <= background.maxPages);
