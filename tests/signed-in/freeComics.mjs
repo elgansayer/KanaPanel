@@ -19,12 +19,15 @@ export async function closeComicFilters(page) {
 
 /**
  * The Library holds KanaPanel's free comics and the comics other readers shared, in the reader's
- * menu language. `en` is the test's own window; a localized window passes its language code.
+ * menu language, which is the page's language.
  */
-export async function showFreeComics(page, language = 'en') {
+export async function showFreeComics(page) {
   if (new URL(page.url()).pathname !== '/app/library') {
-    const { Library } = JSON.parse(await page.evaluate((code) => fetch(`/menus/${code}.json`).then((r) => r.text()), language));
-    await page.getByRole('navigation').last().getByRole('button', { name: Library, exact: true }).click();
+    const lang = await page.evaluate(() => document.documentElement.lang || 'en');
+    const label = lang === 'en'
+      ? 'Library'
+      : JSON.parse(await page.evaluate((code) => fetch(`/menus/${code}.json`).then((r) => r.text()), lang)).Library;
+    await page.getByRole('navigation').last().getByRole('button', { name: label, exact: true }).click();
     await page.waitForURL((url) => url.pathname === '/app/library');
   }
   await page.getByTestId('free-comics').waitFor();
