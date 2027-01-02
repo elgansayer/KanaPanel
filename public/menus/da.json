@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Opbyg en læsevane",
  "Offline dictionaries": "Offlineordbøger",
  "No dictionaries downloaded.": "Ingen ordbøger er hentet.",
- "Acknowledgements": "Kilder og bidragydere"
+ "Acknowledgements": "Kilder og bidragydere",
+ "Reprocess": "Prøv igen",
+ "Reprocessing...": "Konverterer..."
 }

@@ -1542,5 +1542,7 @@
  "Build a reading habit": "Crear un hábito de lectura",
  "Offline dictionaries": "Diccionarios sin conexión",
  "No dictionaries downloaded.": "No hay diccionarios descargados.",
- "Acknowledgements": "Agradecimientos"
+ "Acknowledgements": "Agradecimientos",
+ "Reprocess": "Reintentar",
+ "Reprocessing...": "Convirtiendo..."
 }

@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Dhiibuu amantaa dubbisuu",
  "Offline dictionaries": "Galmeewwan jechootaa interneeta malee",
  "No dictionaries downloaded.": "Galmeen jechootaa tokkollee hin buufamne.",
- "Acknowledgements": "Maddootaa fi gumaachitoota"
+ "Acknowledgements": "Maddootaa fi gumaachitoota",
+ "Reprocess": "Irra deebi'ii yaali",
+ "Reprocessing...": "Jijjiiraa jira..."
 }

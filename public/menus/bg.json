@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Изградете навик за четене",
  "Offline dictionaries": "Речници без интернет",
  "No dictionaries downloaded.": "Няма изтеглени речници.",
- "Acknowledgements": "Автори и източници"
+ "Acknowledgements": "Автори и източници",
+ "Reprocess": "Нов опит",
+ "Reprocessing...": "Преобразува се..."
 }

@@ -940,6 +940,7 @@ export default function App() {
     seriesSummary: [],
   });
   const [chapterConverting, setChapterConverting] = useState(false);
+  const [reprocessingSeriesSlug, setReprocessingSeriesSlug] = useState<string | null>(null);
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
@@ -3754,16 +3755,18 @@ export default function App() {
   );
 
   const handleConvertAllCloud = useCallback(
-    async (runCloudOcr = true) => {
+    async (runCloudOcr = true, seriesSubset?: SeriesEntry[], force = false) => {
       try {
         const authHeaders = await getFirebaseAuthHeaders();
+        const targetSeries = seriesSubset ?? allSeries;
         const res = await fetch(resolveApiUrl('/api/series/convert-all'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             runCloudOcr,
+            force,
             ocrChaptersPerSeries: runCloudOcr ? 1000 : 0,
-            series: allSeries.map((s) => ({
+            series: targetSeries.map((s) => ({
               seriesSlug: s.series_slug,
               englishTitle: s.english_title,
               startUrl: s.start_url,
@@ -3781,6 +3784,7 @@ export default function App() {
             status: 'error',
             error: errMsg,
           }));
+          if (seriesSubset) setReprocessingSeriesSlug(null);
           return;
         }
         setBatchConvertState(initial);
@@ -3825,6 +3829,7 @@ export default function App() {
             if (stData.status !== 'running') {
               window.clearInterval(pollTimersRef.current.__batch_all__);
               delete pollTimersRef.current.__batch_all__;
+              setReprocessingSeriesSlug(null);
               void fetchLibrary();
             }
           } catch {
@@ -3842,9 +3847,18 @@ export default function App() {
           status: 'error',
           error: err instanceof Error ? err.message : t('Batch conversion failed.'),
         }));
+        if (seriesSubset) setReprocessingSeriesSlug(null);
       }
     },
     [allSeries, fetchLibrary]
+  );
+
+  const handleReprocessSeries = useCallback(
+    async (series: SeriesEntry) => {
+      setReprocessingSeriesSlug(series.series_slug);
+      await handleConvertAllCloud(true, [series], true);
+    },
+    [handleConvertAllCloud]
   );
 
   /** Saves a chapter to the signed-in account so other devices get it. Returns false if that failed. */
@@ -6070,6 +6084,8 @@ export default function App() {
               onLoadPrivateDetails={handleLoadPrivateComicDetails}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
+              onReprocessSeries={isAdmin ? handleReprocessSeries : undefined}
+              reprocessingSeriesSlug={reprocessingSeriesSlug}
               onOpenUploadModal={() => openUploadModal()}
               onRetag={customSeries.length || cloudSeries.length ? handleRetagLibrary : undefined}
               onReportCommunitySeries={(series) => setReportingSeries(series)}

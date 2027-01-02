@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Омӯхтани одати хондан",
  "Offline dictionaries": "Луғатҳои офлайн",
  "No dictionaries downloaded.": "Ягон луғат боргирӣ нашудааст.",
- "Acknowledgements": "Муаллифон ва манбаъҳо"
+ "Acknowledgements": "Муаллифон ва манбаъҳо",
+ "Reprocess": "Аз нав кӯшиш кардан",
+ "Reprocessing...": "Коркард шуда истодааст..."
 }

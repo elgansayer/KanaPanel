@@ -1538,6 +1538,7 @@ async function runAutoScrapeJob(params: {
   publicScrapedDir: string;
   localProcessedBase: string;
   publicProcessedBase: string;
+  force?: boolean;
 }): Promise<ScrapeJob> {
   const {
     slug,
@@ -1548,6 +1549,7 @@ async function runAutoScrapeJob(params: {
     publicScrapedDir,
     localProcessedBase,
     publicProcessedBase,
+    force,
   } = params;
   const job: ScrapeJob = {
     seriesSlug: slug,
@@ -1604,7 +1606,7 @@ async function runAutoScrapeJob(params: {
 
       const chapterId = `chapter_${String(index).padStart(4, '0')}`;
       const hasCachedOcr =
-        readConvertedChapter([localProcessedBase, publicProcessedBase], [slug], chapterId, currentUrl) !== null;
+        !force && readConvertedChapter([localProcessedBase, publicProcessedBase], [slug], chapterId, currentUrl) !== null;
 
       job.chapters.push({
         chapter_id: chapterId,
@@ -3438,6 +3440,7 @@ async function startServer() {
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const runCloudOcr = Boolean(body.runCloudOcr);
+    const force = Boolean(body.force);
     const ocrChaptersPerSeries = Math.max(
       0,
       Math.min(1000, Number(body.ocrChaptersPerSeries) || (runCloudOcr ? 1000 : 0))
@@ -3516,6 +3519,7 @@ async function startServer() {
             publicScrapedDir: publicScrapedBase,
             localProcessedBase,
             publicProcessedBase,
+            force,
           });
 
           batchConvertState.seriesSummary[i].chapterCount = job.discoveredCount;
@@ -3541,6 +3545,7 @@ async function startServer() {
                   chapterNumber: ch.chapter_number,
                   episodeUrl: chUrl,
                   localProcessedBase,
+                  force,
                 });
                 ch.has_spaced_kana = true;
                 ch.data_url = `/data/processed/${target.seriesSlug}/${ch.chapter_id}/data.json`;

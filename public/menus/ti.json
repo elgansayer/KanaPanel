@@ -1535,5 +1535,7 @@
  "Build a reading habit": "ንብጻይኩም ንብጻይኩም",
  "Offline dictionaries": "ብዘይ ኢንተርነት ዝሰርሑ መዝገበ ቃላት",
  "No dictionaries downloaded.": "ዝወረደ መዝገበ ቃላት የለን።",
- "Acknowledgements": "ምንጭታትን ኣበርከትትን"
+ "Acknowledgements": "ምንጭታትን ኣበርከትትን",
+ "Reprocess": "ደጊምካ ፈትን",
+ "Reprocessing...": "ይቕይር ኣሎ..."
 }

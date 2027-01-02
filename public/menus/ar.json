@@ -1583,5 +1583,7 @@
  "Build a reading habit": "بناء عادة القراءة",
  "Offline dictionaries": "قواميس بلا إنترنت",
  "No dictionaries downloaded.": "لم تُنزّل أي قواميس.",
- "Acknowledgements": "المصادر والمساهمون"
+ "Acknowledgements": "المصادر والمساهمون",
+ "Reprocess": "إعادة المحاولة",
+ "Reprocessing...": "جارٍ التحويل..."
 }

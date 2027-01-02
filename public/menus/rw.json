@@ -1535,5 +1535,7 @@
  "Build a reading habit": "a Gusoma",
  "Offline dictionaries": "Inkoranyamagambo zikora nta interineti",
  "No dictionaries downloaded.": "Nta nkoranyamagambo yigeze ivanwa kuri interineti.",
- "Acknowledgements": "Abatanze umusanzu n’inkomoko"
+ "Acknowledgements": "Abatanze umusanzu n’inkomoko",
+ "Reprocess": "Ongera ugerageze",
+ "Reprocessing...": "Irimo guhindura..."
 }

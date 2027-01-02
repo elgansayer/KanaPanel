@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Унших зуршилтай болго",
  "Offline dictionaries": "Офлайн толь бичгүүд",
  "No dictionaries downloaded.": "Татаж авсан толь бичиг байхгүй.",
- "Acknowledgements": "Зохиогчид ба эх сурвалж"
+ "Acknowledgements": "Зохиогчид ба эх сурвалж",
+ "Reprocess": "Дахин оролдох",
+ "Reprocessing...": "Хөрвүүлж байна..."
 }

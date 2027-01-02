@@ -1523,5 +1523,7 @@
  "Build a reading habit": "สร้างนิสัยรักการอ่าน",
  "Offline dictionaries": "พจนานุกรมออฟไลน์",
  "No dictionaries downloaded.": "ยังไม่มีพจนานุกรมที่ดาวน์โหลดไว้",
- "Acknowledgements": "แหล่งที่มาและผู้มีส่วนร่วม"
+ "Acknowledgements": "แหล่งที่มาและผู้มีส่วนร่วม",
+ "Reprocess": "ลองอีกครั้ง",
+ "Reprocessing...": "กำลังแปลงข้อมูล..."
 }

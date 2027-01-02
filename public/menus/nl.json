@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Bouw een leesgewoonte op",
  "Offline dictionaries": "Offlinewoordenboeken",
  "No dictionaries downloaded.": "Geen woordenboeken gedownload.",
- "Acknowledgements": "Medewerkers en bronnen"
+ "Acknowledgements": "Medewerkers en bronnen",
+ "Reprocess": "Opnieuw proberen",
+ "Reprocessing...": "Converteren..."
 }

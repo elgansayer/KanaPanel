@@ -1554,5 +1554,7 @@
  "Build a reading habit": "Sukurkite skaitymo įprotį",
  "Offline dictionaries": "Žodynai be interneto",
  "No dictionaries downloaded.": "Neatsisiųsta jokių žodynų.",
- "Acknowledgements": "Autoriai ir šaltiniai"
+ "Acknowledgements": "Autoriai ir šaltiniai",
+ "Reprocess": "Bandyti dar kartą",
+ "Reprocessing...": "Apdorojama..."
 }

@@ -1547,5 +1547,7 @@
  "Build a reading habit": "Veidojiet lasīšanas ieradumu",
  "Offline dictionaries": "Bezsaistes vārdnīcas",
  "No dictionaries downloaded.": "Nav lejupielādētu vārdnīcu.",
- "Acknowledgements": "Autori un avoti"
+ "Acknowledgements": "Autori un avoti",
+ "Reprocess": "Mēģināt vēlreiz",
+ "Reprocessing...": "Apstrādā..."
 }

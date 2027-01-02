@@ -1523,5 +1523,7 @@
  "Build a reading habit": "読書を習慣にする",
  "Offline dictionaries": "オフライン辞書",
  "No dictionaries downloaded.": "ダウンロード済みの辞書はありません。",
- "Acknowledgements": "出典と謝辞"
+ "Acknowledgements": "出典と謝辞",
+ "Reprocess": "再試行",
+ "Reprocessing...": "変換中..."
 }

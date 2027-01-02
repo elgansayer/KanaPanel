@@ -55,6 +55,8 @@ interface MangaGalleryViewProps {
   onReadFromLink: (url: string, englishTitle: string) => Promise<void>;
   onDeleteOwnSeries: (series: SeriesEntry) => Promise<void>;
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
+  onReprocessSeries?: (series: SeriesEntry) => Promise<void> | void;
+  reprocessingSeriesSlug?: string | null;
   onOpenUploadModal: () => void;
   onRetag?: () => Promise<void>;
   onReportCommunitySeries: (series: SeriesEntry) => void;
@@ -108,6 +110,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onReadFromLink,
   onDeleteOwnSeries,
   onAutoScrapeSeries,
+  onReprocessSeries,
+  reprocessingSeriesSlug,
   onOpenUploadModal,
   onRetag,
   onReportCommunitySeries,
@@ -511,6 +515,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           onSelectSeries={openComic}
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}
           onFindChapters={hasPublisherPage(detailed) ? () => void onAutoScrapeSeries(detailed) : undefined}
+          onReprocess={hasPublisherPage(detailed) && onReprocessSeries ? () => void onReprocessSeries(detailed) : undefined}
+          reprocessing={reprocessingSeriesSlug === detailed.series_slug}
           onDelete={
             detailed.is_community
               ? canDeleteCommunitySeries(detailed, user?.uid, isAdmin)

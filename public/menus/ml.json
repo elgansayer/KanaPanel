@@ -1535,5 +1535,7 @@
  "Build a reading habit": "വായന ശീലം വളര്‍ത്തുക",
  "Offline dictionaries": "ഓഫ്‌ലൈൻ നിഘണ്ടുക്കൾ",
  "No dictionaries downloaded.": "നിഘണ്ടുക്കൾ ഒന്നും ഡൗൺലോഡ് ചെയ്തിട്ടില്ല.",
- "Acknowledgements": "കടപ്പാട്"
+ "Acknowledgements": "കടപ്പാട്",
+ "Reprocess": "വീണ്ടും ശ്രമിക്കുക",
+ "Reprocessing...": "മാറ്റുന്നു..."
 }
