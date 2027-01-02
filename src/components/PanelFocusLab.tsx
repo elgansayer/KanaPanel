@@ -1104,7 +1104,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     { icon: SkipForward, label: t('Next chapter'), testId: 'panel-lab-next-chapter', disabled: !hasNextChapter, onSelect: onNextChapter },
     { icon: BookOpen, label: t('Chapters and favourites'), testId: 'panel-lab-chapters', onSelect: onOpenChapters },
     { icon: GalleryVertical, label: t('Scroll'), testId: 'panel-lab-stream', onSelect: onOpenStream },
-    ...(!STORE_BUILD && panelWork && fullScreen
+    ...(!STORE_BUILD && panelWork
       ? [{ icon: Scissors, label: cutLabel, testId: 'panel-lab-cut', disabled: splittingPanels, onSelect: onRequestSplitPanels }]
       : []),
   ];
@@ -1575,21 +1575,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
 
   const stageSection = (
     <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-      {!STORE_BUILD && panelWork && !fullScreen && !splittingPanels && (
-        <div className="shrink-0 px-3 py-2 border-b" style={{ borderColor: 'var(--reader-border)' }}>
-          <Button
-            variant="unstyled"
-            type="button"
-            onClick={onRequestSplitPanels}
-            data-testid="split-chapter-panels-btn"
-            className="w-full sm:w-auto min-h-[48px] px-5 rounded-xl text-base font-bold inline-flex items-center justify-center gap-2"
-            style={accentStyle}
-          >
-            <Scissors className="w-5 h-5 shrink-0" aria-hidden="true" />
-            <span>{cutLabel}</span>
-          </Button>
-        </div>
-      )}
       {splittingPanels && (
         <div className="shrink-0 px-4 py-3 border-b" style={{ borderColor: 'var(--reader-border)' }}>
           <ConversionProgressBar progress={splitProgress} />
