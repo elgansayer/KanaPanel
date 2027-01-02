@@ -323,6 +323,17 @@ test('local reprocess saves valid panels and leaves the chapter untouched when t
   assert.deepEqual(await readPanels(), savedPanels);
 });
 
+test('reprocess endpoints bound request bodies before parsing unbounded uploads', async () => {
+  const oversized = await fetch(site + '/api/series/reprocess-upload', {
+    method: 'POST',
+    headers: { ...signedIn('body-limit'), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ seriesSlug: 'my-comic', manifestUrl: '/data/uploads/x/y/manifest.json', padding: 'x'.repeat(40 * 1024) }),
+  });
+  assert.equal(oversized.status, 413);
+  await oversized.text();
+  assert.equal((await fetch(`${site}/api/health`)).status, 200);
+});
+
 test('the panel cutter accepts large chapters after checking sign-in', async () => {
   const route = '/api/panels/split-chapter';
   const panels = Array.from({ length: 2001 }, (_, i) => ({
