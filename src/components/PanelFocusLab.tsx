@@ -18,6 +18,7 @@ import {
   Maximize,
   Menu,
   MessageSquareText,
+  Minimize2,
   Copy,
   Pencil,
   Plus,
@@ -39,6 +40,15 @@ import { lineLanguage, lineSyncTokens, lineText, lineToCopy, lineToSave, pageSid
 import type { ConversionProgress } from '../utils/conversionClient';
 import { pagePreloadConfig } from '../utils/pagePreload';
 import { bubbleZoom, fitPanel, MAX_PINCH_ZOOM, type Size } from '../utils/panelFit';
+import {
+  bubbleBadgePlacement,
+  bubbleBorderPx,
+  isDoubleTapHit,
+  isVerticalSheetDismiss,
+  landscapeStudyPaneWidth,
+  resolvePanelLabLayout,
+  type TapPoint,
+} from '../utils/panelLabLayout';
 import type { ComicFit } from '../utils/comicPreferences';
 import { usePinch } from '../utils/usePinch';
 import { isReadersLanguage, JAPANESE, textDirection } from '../utils/languages';
@@ -122,25 +132,26 @@ interface PanelFocusLabProps {
   onFitChange?: (fit: ComicFit) => void;
 }
 
-/** Phones, upright or sideways: there is no room to spare for bars. */
-const SMALL_SCREEN = '(max-width: 639px), (max-height: 500px)';
-/** A phone held sideways: the text goes beside the panel. */
-const SIDEWAYS = '(orientation: landscape) and (max-height: 500px)';
 const CONTROLS_SHOWN_MS = 5000;
 const DOUBLE_TAP_MS = 300;
 const SWIPE_PX = 52;
 const HINT_STORAGE_KEY = 'kanapanel.panel_lab_hint.v1';
 
-function useMedia(query: string): boolean {
-  const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
+function useViewportSize(): Size {
+  const [size, setSize] = useState<Size>(() =>
+    typeof window === 'undefined' ? { width: 1280, height: 800 } : { width: window.innerWidth, height: window.innerHeight }
+  );
   useEffect(() => {
-    const media = window.matchMedia(query);
-    const update = () => setMatches(media.matches);
+    const update = () => setSize({ width: window.innerWidth, height: window.innerHeight });
     update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, [query]);
-  return matches;
+    window.addEventListener('resize', update);
+    window.addEventListener('orientationchange', update);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('orientationchange', update);
+    };
+  }, []);
+  return size;
 }
 
 interface InteractivePanelCanvasProps {
@@ -158,6 +169,7 @@ interface InteractivePanelCanvasProps {
   onSelectBubble: (dialogueIndex: number, e: React.MouseEvent) => void;
   drawingBubble: boolean;
   onBubbleBox: (box: NormalizedBox2D) => void;
+  lazy?: boolean;
 }
 
 /**
@@ -180,8 +192,10 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   onSelectBubble,
   drawingBubble,
   onBubbleBox,
+  lazy = false,
 }) => {
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
   const [loaded, setLoaded] = useState<{ url: string; image: Size } | null>(null);
   const studyImageUrl = useStudyImageUrl();
   const imageSrc = studyImageUrl(panel.image_url);
@@ -299,9 +313,10 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
   // With a size chosen by hand, slide to the bubble whose text is open if it is out of sight.
   useEffect(() => {
     const slide = slideRef.current;
-    if (!pinched || !openSpot || !slide || !size) return;
-    const x = (size.width * openSpot.centerXPct) / 100;
-    const y = (size.height * openSpot.centerYPct) / 100;
+    const canvas = canvasRef.current;
+    if (!pinched || !openSpot || !slide || !size || !canvas) return;
+    const x = canvas.offsetLeft + (size.width * openSpot.centerXPct) / 100;
+    const y = canvas.offsetTop + (size.height * openSpot.centerYPct) / 100;
     const inSight =
       x > slide.scrollLeft &&
       x < slide.scrollLeft + room.width &&
@@ -318,8 +333,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
       // The places in a picture are counted from the left
       dir="ltr"
       // "clip", because an enlarged panel makes a "hidden" box scrollable, and it would take swipes for itself.
-      className={`flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
-      style={{ width: room.width, height: room.height }}
+      className={`w-full h-full flex select-none ${sliding ? 'overflow-auto overscroll-contain [touch-action:pan-x_pan-y]' : 'overflow-clip'}`}
     >
       {failedUrl === imageSrc && (
         <div
@@ -328,9 +342,27 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
         >
           <ImageOff className="w-8 h-8" aria-hidden="true" />
           <p className="text-base font-medium">{t('Panel {panelNumber} image could not load.', { panelNumber })}</p>
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              setFailedUrl(null);
+              setLoaded(null);
+              setRetryCount((n) => n + 1);
+            }}
+            className="min-h-[48px] px-4 rounded-xl border text-sm font-bold"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            {t('Retry')}
+          </Button>
         </div>
       )}
-      {!image && failedUrl !== panel.image_url && (
+      {!image && failedUrl !== imageSrc && (
         <div
           className="m-auto flex flex-col items-center gap-2 text-sm font-semibold"
           style={{ color: 'var(--reader-text-muted)' }}
@@ -365,15 +397,17 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
                   width: drawnBox.width,
                   height: drawnBox.height,
                   border: '2px dashed var(--reader-accent)',
-                  backgroundColor: 'rgba(255, 214, 10, 0.18)',
+                  backgroundColor: 'color-mix(in srgb, var(--reader-accent) 20%, transparent)',
                 }}
               />
             )}
           </div>
         )}
         <ComicImage
+          key={`${imageSrc}-${retryCount}`}
           ref={imgRef}
           src={imageSrc}
+          loading={lazy ? 'lazy' : undefined}
           alt={(panel.alt && pictureText(panel.alt)) || t('Panel {panelNumber} of {totalPanels}', { panelNumber, totalPanels })}
           draggable={false}
           referrerPolicy="no-referrer"
@@ -388,6 +422,8 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
           const bubbleNum = spot.dialogueIndex + 1;
           // Enlarged, the marks would grow too and cover the text being read.
           const plain = Boolean(zoomTransform);
+          const badgePos = bubbleBadgePlacement(spot);
+          const borderWidth = bubbleBorderPx(zoomScale);
           return (
             <React.Fragment key={`${panel.panel_id}-bubble-${spot.dialogueIndex}`}>
               <button
@@ -397,6 +433,7 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
                 aria-pressed={isSelected}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (e.detail > 0) e.currentTarget.blur();
                   onSelectBubble(spot.dialogueIndex, e);
                 }}
                 className="absolute rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 cursor-pointer"
@@ -417,14 +454,20 @@ const InteractivePanelCanvas: React.FC<InteractivePanelCanvasProps> = ({
                     left: `${spot.leftPct}%`,
                     width: `${spot.widthPct}%`,
                     height: `${spot.heightPct}%`,
-                    border: isSelected ? `${3 / zoomScale}px solid var(--reader-accent)` : '2px dashed var(--reader-accent)',
-                    backgroundColor: plain ? 'transparent' : isSelected ? 'rgba(255, 214, 10, 0.24)' : 'rgba(15, 23, 42, 0.16)',
-                    boxShadow: isSelected ? `0 0 0 ${3 / zoomScale}px rgba(0, 0, 0, 0.45)` : undefined,
+                    border: isSelected ? `${borderWidth}px solid var(--reader-accent)` : '2px dashed var(--reader-accent)',
+                    backgroundColor: plain
+                      ? 'transparent'
+                      : isSelected
+                        ? 'color-mix(in srgb, var(--reader-accent) 24%, transparent)'
+                        : 'color-mix(in srgb, var(--reader-bg) 28%, transparent)',
+                    boxShadow: isSelected
+                      ? `0 0 0 ${borderWidth}px color-mix(in srgb, var(--reader-bg) 65%, transparent)`
+                      : '0 0 0 1px color-mix(in srgb, var(--reader-bg) 55%, transparent)',
                   }}
                 >
                   {!plain && (
                     <span
-                      className="absolute top-0 right-0 -translate-y-1/2 translate-x-1/2 w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md"
+                      className={`absolute ${badgePos.insetTop ? 'top-1' : 'top-0 -translate-y-1/2'} ${badgePos.insetRight ? 'right-1' : 'right-0 translate-x-1/2'} w-[2.8ch] h-[2.8ch] rounded-full text-[11px] font-extrabold tabular-nums flex items-center justify-center shadow-md`}
                       style={{
                         backgroundColor: isSelected ? 'var(--reader-accent)' : 'var(--reader-surface)',
                         color: isSelected ? 'var(--reader-accent-fg)' : 'var(--reader-text)',
@@ -493,6 +536,9 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const totalPanels = panels.length;
 
   const [navMode, setNavMode] = useState<PanelLabNavigationMode>(verticalReading ? 'scroll' : 'swipe');
+  useEffect(() => {
+    setNavMode(verticalReading ? 'scroll' : 'swipe');
+  }, [verticalReading]);
   const [activeIndex, setActiveIndex] = useState(0);
   const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number | null>(null);
   const [copyErrorKey, setCopyErrorKey] = useState<string | null>(null);
@@ -506,18 +552,20 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   /** Counts uses of the controls, so each one gives them their full time again. */
   const [controlsUse, setControlsUse] = useState(0);
   const [room, setRoom] = useState<Size>({ width: 0, height: 0 });
-  const smallScreen = useMedia(SMALL_SCREEN);
-  const sideways = useMedia(SIDEWAYS);
+  const viewport = useViewportSize();
+  const layoutMode = resolvePanelLabLayout(viewport);
+  const isTwoPane = layoutMode !== 'portrait';
+  const isWideLandscape = layoutMode === 'landscape-wide';
+  const isCompactLandscape = layoutMode === 'landscape-compact';
+  const paneWidth = isTwoPane ? landscapeStudyPaneWidth(viewport.width, layoutMode) : undefined;
   const textOpen = selectedDialogueIndex !== null;
 
-  /** The reader left full screen on purpose, so moving on must not bring it back. */
-  const leftFullScreenRef = useRef(false);
   /** The reader closed this panel's text, so Next goes to the next panel. */
   const textClosedRef = useRef(false);
   /** Panel that the scroll view is moving to by itself. */
   const scrollingToRef = useRef<number | null>(null);
   const tapTimerRef = useRef<number | null>(null);
-  const lastTapAtRef = useRef(-Infinity);
+  const lastTapRef = useRef<TapPoint | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dockRef = useRef<HTMLDivElement | null>(null);
 
@@ -557,12 +605,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [chapter.chapter_id, panels, savedPanelId, showScrollCard, totalPanels]);
 
   const labSectionRef = useRef<HTMLElement | null>(null);
-
-  /** Moves the chapter heading out of the way once the reader starts using the panels. */
-  const makeRoomForPanel = useCallback(() => {
-    const lab = labSectionRef.current;
-    if (lab && lab.getBoundingClientRect().top > 80) lab.scrollIntoView({ behavior: 'auto', block: 'start' });
-  }, []);
 
   /** Every move by the reader goes through here, so the place is always saved. */
   const moveTo = useCallback(
@@ -658,24 +700,19 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   const leftStep = settings.panelSwipeNext === 'right' ? -1 : 1;
   // Next stays on the side of the swipe when the menus run from right to left
   const nextFirst = (leftStep < 0) !== (textDirection(menuLanguage()) === 'rtl');
-  // Beside the text there is little room, and the word needs it more than the arrow
-  const nextArrow = `h-5 ${textOpen ? 'w-0 basis-5' : 'w-5 shrink-0'}`;
+  const nextArrow = 'w-5 h-5 shrink-0';
 
   const showControls = useCallback(() => {
     setControlsShown(true);
     setControlsUse((n) => n + 1);
   }, []);
 
-  /** Called when the reader starts reading: clears the bars away on a phone. */
+  /** Called when the reader interacts: keeps controls visible without forcing fullscreen. */
   const startReading = useCallback(() => {
     showControls();
-    if (fullScreen) return;
-    if (smallScreen && !leftFullScreenRef.current) onFullScreenChange(true);
-    else makeRoomForPanel();
-  }, [fullScreen, makeRoomForPanel, onFullScreenChange, showControls, smallScreen]);
+  }, [showControls]);
 
   const setFullScreen = (on: boolean) => {
-    leftFullScreenRef.current = !on;
     showControls();
     onFullScreenChange(on);
   };
@@ -743,9 +780,16 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     } else if (e.key === 'ArrowLeft') {
       e.preventDefault();
       swipeTo(safeIndex - leftStep);
-    } else if (e.key === ' ' && target?.tagName !== 'BUTTON' && target?.tagName !== 'A') {
+    } else if (e.key === 'ArrowDown' && navMode === 'swipe' && textOpen) {
       e.preventDefault();
       stepForward();
+    } else if (e.key === 'ArrowUp' && navMode === 'swipe' && textOpen) {
+      e.preventDefault();
+      stepBack();
+    } else if (e.key === ' ' && target?.tagName !== 'BUTTON' && target?.tagName !== 'A') {
+      e.preventDefault();
+      if (e.shiftKey) stepBack();
+      else stepForward();
     }
   };
   useEffect(() => {
@@ -754,18 +798,13 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // Turning the phone sideways leaves no height for bars.
-  useEffect(() => {
-    if (sideways && !leftFullScreenRef.current) onFullScreenChange(true);
-  }, [onFullScreenChange, sideways]);
-
   // Nothing behind Panel Lab may scroll while it covers the screen.
   useEffect(() => {
     if (fullScreen) return lockScroll();
   }, [fullScreen]);
 
-  // With the text closed the controls lie over the picture, so they fade away.
-  const controlsFloat = fullScreen && !textOpen && !settings.panelKeepControls;
+  // In portrait fullscreen with text closed, controls float over the picture and fade away.
+  const controlsFloat = !isTwoPane && fullScreen && !textOpen && !settings.panelKeepControls;
   useEffect(() => {
     if (!controlsFloat || !controlsShown || menuOpen) return;
     const timer = window.setTimeout(() => {
@@ -803,6 +842,23 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     measure();
     return () => observer.disconnect();
   }, [hasPanels]);
+
+  // Re-anchor the scroll container only when stage height actually changes (e.g. opening text), not during user scrolling.
+  const prevRoomHeightRef = useRef<number>(0);
+  useLayoutEffect(() => {
+    const prevHeight = prevRoomHeightRef.current;
+    prevRoomHeightRef.current = room.height;
+    if (navMode !== 'scroll' || room.height <= 0 || prevHeight <= 0 || prevHeight === room.height) return;
+    const root = scrollContainerRef.current;
+    const card = scrollCardRefs.current[safeIndex];
+    if (!root || !card) return;
+    scrollingToRef.current = safeIndex;
+    root.scrollTop += card.getBoundingClientRect().top - root.getBoundingClientRect().top;
+    const frame = window.requestAnimationFrame(() => {
+      if (scrollingToRef.current === safeIndex) scrollingToRef.current = null;
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [navMode, room.height, safeIndex]);
 
   // Track active panel automatically while vertical snap-scrolling
   useEffect(() => {
@@ -843,6 +899,10 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [moveTo, navMode, safeIndex, totalPanels]);
 
   const handlePointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement | null)?.closest('button, a, input, [role="slider"]')) {
+      dragStartRef.current = null;
+      return;
+    }
     if (!e.isPrimary) {
       // A second finger: this is a pinch, not a swipe or a tap
       dragStartRef.current = null;
@@ -903,15 +963,20 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   }, [fullScreen, hasPanels]);
 
   /**
-   * One tap on a bubble shows its text, and elsewhere shows or hides what covers the picture. Two taps
-   * anywhere fill the screen with it, or show it whole again.
+   * Tapping a bubble opens its text immediately (0ms delay). On background artwork, one tap toggles
+   * text/controls and two taps in the same spot toggle fill zoom.
    */
   const handleArtTap = (e: React.MouseEvent, panel: PanelData, openBubble?: () => void) => {
-    // A keyboard or a screen reader does not tap twice
-    if (openBubble && e.detail === 0) return openBubble();
-    // The time of the touch itself: a busy phone may only get round to handling it later
-    const isSecondTap = e.timeStamp - lastTapAtRef.current < DOUBLE_TAP_MS;
-    lastTapAtRef.current = isSecondTap ? -Infinity : e.timeStamp;
+    if (openBubble) {
+      if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
+      tapTimerRef.current = null;
+      lastTapRef.current = null;
+      openBubble();
+      return;
+    }
+    const nextTap: TapPoint = { time: e.timeStamp, x: e.clientX, y: e.clientY };
+    const isSecondTap = isDoubleTapHit(lastTapRef.current, nextTap, DOUBLE_TAP_MS);
+    lastTapRef.current = isSecondTap ? null : nextTap;
     if (tapTimerRef.current !== null) window.clearTimeout(tapTimerRef.current);
     tapTimerRef.current = null;
     if (isSecondTap) {
@@ -920,13 +985,15 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     }
     tapTimerRef.current = window.setTimeout(() => {
       tapTimerRef.current = null;
-      if (openBubble) return openBubble();
       const bubblesUnknown = activeDialogues.length > 0 && activeDialogues.every((d) => !d.bbox);
-      if (textOpen) closeText();
+      if (textOpen && !isTwoPane) closeText();
       else if (bubblesUnknown) openText(0);
-      else if (!fullScreen) setFullScreen(true);
-      else if (controlsShown) setControlsShown(false);
-      else showControls();
+      else if (controlsFloat) {
+        if (controlsShown) setControlsShown(false);
+        else showControls();
+      } else {
+        showControls();
+      }
     }, DOUBLE_TAP_MS);
   };
   useEffect(
@@ -937,7 +1004,7 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
   );
 
   // Swiping down on the text closes it, unless there is more text to scroll back to.
-  const textDragRef = useRef<number | null>(null);
+  const textDragRef = useRef<{ x: number; y: number } | null>(null);
   const textRef = useRef<HTMLDivElement | null>(null);
 
   // Two fingers on the text make it larger. Saved when they lift, because saving draws the whole app again.
@@ -960,12 +1027,6 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
     },
     hasPanels
   );
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.innerWidth < 640 && labSectionRef.current) {
-      labSectionRef.current.scrollIntoView({ behavior: 'auto', block: 'start' });
-    }
-  }, []);
 
   if (!activePanel) {
     return (
@@ -1048,290 +1109,245 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
       : []),
   ];
 
-  return (
-    <section
-      ref={labSectionRef}
-      onContextMenu={(event) => {
-        if ((event.target as HTMLElement).closest('button, input, textarea, a') || window.getSelection()?.toString()) return;
-        event.preventDefault();
-        setMenuOpen(true);
-      }}
-      aria-label={t('Panel Lab')}
-      data-testid="panel-focus-lab"
-      data-full-screen={fullScreen}
-      className={`min-w-0 flex ${sideways && textOpen ? 'flex-row' : 'flex-col'} ${
-        fullScreen
-          ? 'fixed inset-0 z-40'
-          : 'relative w-full scroll-mt-[calc(3.5rem+env(safe-area-inset-top,0px))] min-h-[360px] h-[calc(100dvh-3.5rem-env(safe-area-inset-top,0px)-var(--tab-bar-height,56px))]'
-      }`}
-      style={{
-        backgroundColor: 'var(--reader-panel-bg)',
-        ...(fullScreen && {
-          paddingTop: 'env(safe-area-inset-top, 0px)',
-          paddingLeft: 'env(safe-area-inset-left, 0px)',
-          paddingRight: 'env(safe-area-inset-right, 0px)',
-        }),
-      }}
-    >
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col">
-        {!STORE_BUILD && panelWork && !fullScreen && !splittingPanels && (
-          <div className="shrink-0 px-3 py-2 border-b" style={{ borderColor: 'var(--reader-border)' }}>
-            <Button variant="unstyled"
-              type="button"
-              onClick={onRequestSplitPanels}
-              data-testid="split-chapter-panels-btn"
-              className="w-full sm:w-auto min-h-[48px] px-5 rounded-xl text-base font-bold inline-flex items-center justify-center gap-2"
-              style={accentStyle}
-            >
-              <Scissors className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <span>{cutLabel}</span>
-            </Button>
-          </div>
-        )}
-        {splittingPanels && (
-          <div className="shrink-0 px-4 py-3 border-b" style={{ borderColor: 'var(--reader-border)' }}>
-            <ConversionProgressBar progress={splitProgress} />
-          </div>
-        )}
-        {splitError && (
-          <p
-            role="alert"
-            className="shrink-0 px-4 py-2.5 text-sm font-bold border-b"
-            style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-          >
-            {splitError}
-          </p>
-        )}
+  const studyMeta = activeDialogue && selectedDialogueIndex !== null
+    ? [
+        settings.showSpeakerLabels && activeDialogue.speaker_id && t(activeDialogue.speaker_id),
+        activeDialogue.reader_edited && (activeDialogue.reader_added ? t('Added bubble') : t('Edited')),
+        activeDialogues.length > 1 && t('{number} of {total}', { number: selectedDialogueIndex + 1, total: activeDialogues.length }),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : '';
+  const showTranslateAction = activeDialogue ? !isReadersLanguage(activeLanguage, settings.readerLanguage) : false;
 
-        <div ref={stageRef} className="flex-1 min-h-0 relative overflow-hidden">
-          {navMode === 'swipe' ? (
-            <div
-              data-testid="panel-lab-swipe-stage"
-              {...swipeHandlers}
-              onClickCapture={(e) => {
-                if (!draggedRef.current) return;
-                draggedRef.current = false;
-                e.stopPropagation();
-              }}
-              onClick={(e) => handleArtTap(e, activePanel)}
-              className={`absolute inset-0 flex items-center justify-center ${
-                isZoomed ? '[touch-action:pan-x_pan-y]' : fullScreen ? 'touch-none' : 'touch-pan-y'
-              }`}
-            >
-              <div
-                className="transition-transform duration-150 ease-out motion-reduce:transition-none"
-                style={{ transform: dragOffsetX !== 0 ? `translateX(${dragOffsetX}px)` : undefined }}
-              >
-                <InteractivePanelCanvas
-                  panel={activePanel}
-                  panelNumber={safeIndex + 1}
-                  totalPanels={totalPanels}
-                  activeDialogueIndex={selectedDialogueIndex}
-                  showBubbleHints={showBubbleHints}
-                  zoomToBubble={settings.panelZoomToBubble}
-                  room={room}
-                  zoom={zoomOf(activePanel)}
-                  onZoom={(zoom) => setZoomed({ panelId: activePanel.panel_id, zoom })}
-                  onPinchEnd={startReading}
-                  onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
-                  drawingBubble={drawingBubble}
-                  onBubbleBox={(box) => {
-                    setDrawingBubble(false);
-                    onAddDialogue(activePanel, box);
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <div
-              ref={scrollContainerRef}
-              data-testid="panel-lab-scroll-stage"
-              className="absolute inset-0 overflow-y-auto overscroll-contain snap-y snap-mandatory"
-            >
-              {panels.map((panel, idx) => (
-                <div
-                  key={panel.panel_id}
-                  ref={(el) => {
-                    scrollCardRefs.current[idx] = el;
-                  }}
-                  data-panel-idx={idx}
-                  onClick={(e) => handleArtTap(e, panel)}
-                  className="snap-start flex items-center justify-center"
-                  style={{ height: room.height }}
-                >
-                  <InteractivePanelCanvas
-                    panel={panel}
-                    panelNumber={idx + 1}
-                    totalPanels={totalPanels}
-                    activeDialogueIndex={idx === safeIndex ? selectedDialogueIndex : null}
-                    showBubbleHints={showBubbleHints}
-                    zoomToBubble={settings.panelZoomToBubble}
-                    room={room}
-                    zoom={zoomOf(panel)}
-                    onZoom={(zoom) => setZoomed({ panelId: panel.panel_id, zoom })}
-                    onPinchEnd={startReading}
-                    onSelectBubble={(dIdx, e) =>
-                      handleArtTap(e, panel, () => {
-                        if (idx !== safeIndex) moveTo(idx);
-                        openText(dIdx);
-                      })
-                    }
-                    drawingBubble={drawingBubble && idx === safeIndex}
-                    onBubbleBox={(box) => {
-                      if (idx !== safeIndex) moveTo(idx);
-                      setDrawingBubble(false);
-                      onAddDialogue(panel, box);
-                    }}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
-          {drawingBubble && (
-            <div
-              role="status"
-              data-testid="panel-lab-draw-hint"
-              className="absolute top-3 inset-x-3 z-30 flex flex-wrap items-center gap-2 rounded-xl border-2 p-3 text-sm font-bold shadow-lg"
-              style={{
-                borderColor: 'var(--reader-accent)',
-                backgroundColor: 'var(--reader-bg)',
-                color: 'var(--reader-text)',
-              }}
-            >
-              <span className="flex-1 min-w-0">{t('Drag on the panel to draw the missing speech bubble.')}</span>
-              <Button variant="unstyled"
-                type="button"
-                onClick={() => setDrawingBubble(false)}
-                className="min-h-[44px] px-3 rounded-xl border text-sm font-bold"
-                style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-              >
-                {t('Cancel')}
-              </Button>
-            </div>
-          )}
-          {showHint && (
-            <div className="absolute inset-0 p-3 flex pointer-events-none">
-              <div
-                role="group"
-                aria-label={t('How Panel Lab works')}
-                data-testid="panel-lab-hint"
-                className="m-auto max-w-sm max-h-full overflow-y-auto pointer-events-auto rounded-2xl border-2 p-4 space-y-3 text-base font-semibold leading-snug shadow-lg"
-                style={{
-                  borderColor: 'var(--reader-text)',
-                  backgroundColor: 'var(--reader-bg)',
-                  color: 'var(--reader-text)',
-                }}
-              >
-                <p>{t('One panel at a time. Next shows each bubble, then the next panel.')}</p>
-                <p>{t('Pinch to zoom.')}</p>
-                <Button variant="unstyled"
-                  type="button"
-                  onClick={closeHint}
-                  className="w-full min-h-[52px] rounded-xl text-base font-bold"
-                  style={accentStyle}
-                >
-                  {t('Start')}
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Moving on is said once and whole. The text itself holds buttons, which would be read out one by one. */}
-      <p role="status" data-testid="panel-lab-status" className="sr-only">
-        {t('Panel {panelNumber} of {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}.{' '}
-        {activeDialogue ? (
-          <span lang={activeLanguage}>{lineText(activeDialogue, settings)}</span>
-        ) : (
-          activeDialogues.length === 0 && t('No text.')
-        )}
-      </p>
-
-      {/* Text and controls. Over the picture only when they are about to fade. */}
-      <div
-        ref={dockRef}
-        {...(controlsFloat && swipeHandlers)}
-        data-testid="panel-lab-bottom-dock"
-        data-hidden={controlsHidden}
-        onFocusCapture={(e) => {
-          if (e.target.matches(':focus-visible')) showControls();
-        }}
-        className={`border-t z-30 transition-opacity duration-300 motion-reduce:transition-none ${
-          controlsFloat ? 'absolute bottom-0 inset-x-0 touch-none' : fullScreen ? 'relative shrink-0' : 'sticky bottom-[var(--tab-bar-height,56px)] shrink-0'
-        } ${
-          sideways && textOpen ? 'w-[44%] min-w-[360px] border-s flex flex-col' : ''
-        } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
-        style={{
-          borderColor: 'var(--reader-border)',
-          backgroundColor: 'var(--reader-surface)',
-          paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
-        }}
+  const studyActionStrip = activeDialogue && selectedDialogueIndex !== null ? (
+    <div className={`flex flex-wrap items-center gap-1.5 ${isWideLandscape ? 'pt-2 border-t' : 'pt-1.5'}`} style={{ borderColor: 'var(--reader-border)' }}>
+      <Button
+        variant="unstyled"
+        type="button"
+        data-testid="panel-lab-listen-btn"
+        aria-label={isPlayingHere ? t('Stop') : t('Listen')}
+        aria-pressed={isPlayingHere}
+        onClick={() =>
+          onSpeakText({
+            id: activeSpeechKey,
+            kana: activeDialogue.spaced_kana,
+            originalJp: activeDialogue.original_jp,
+            lang: activeLanguage,
+            kind: 'sentence',
+            syncTokens: lineSyncTokens(activeDialogue, settings),
+          })
+        }
+        className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
+        style={isPlayingHere || isLoadingHere ? accentStyle : plainStyle}
       >
-        {/* Outside full screen the same options are in the top bar */}
-        {fullScreen && (
-          <IconButton variant="unstyled"
-            type="button"
-            data-testid="panel-lab-display"
-            aria-label={t('Options')}
-            aria-haspopup="dialog"
-            onClick={onOpenDisplay}
-            className={`${iconButton} absolute shadow-lg ${
-              sideways && textOpen ? 'end-full bottom-2 me-2' : 'end-2 bottom-full mb-2'
-            }`}
-            style={plainStyle}
-          >
-            <ALargeSmall className="w-6 h-6" aria-hidden="true" />
-          </IconButton>
+        {isLoadingHere ? (
+          <Loader2 className="w-5 h-5 animate-spin shrink-0" aria-hidden="true" />
+        ) : isPlayingHere ? (
+          <Square className="w-5 h-5 fill-current shrink-0" aria-hidden="true" />
+        ) : (
+          <Volume2 className="w-5 h-5 shrink-0" aria-hidden="true" />
         )}
+        {isWideLandscape && <span>{isPlayingHere ? t('Stop') : t('Listen')}</span>}
+      </Button>
+      {showTranslateAction ? (
+        <Button
+          variant="unstyled"
+          type="button"
+          data-testid="panel-lab-translate-btn"
+          aria-label={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
+          onClick={() => onInspectSentence(activeDialogue)}
+          className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
+          style={activeSentenceSaved ? accentStyle : plainStyle}
+        >
+          <Languages className="w-5 h-5 shrink-0" aria-hidden="true" />
+          {isWideLandscape && <span>{activeSentenceSaved ? t('Translate (saved)') : t('Translate')}</span>}
+        </Button>
+      ) : (
+        <Button
+          variant="unstyled"
+          type="button"
+          data-testid="panel-lab-save-sentence-btn"
+          aria-label={t('Save')}
+          onClick={() => onInspectSentence(activeDialogue)}
+          className={`${isWideLandscape ? 'min-h-[48px] px-3.5 text-sm font-bold gap-2' : 'min-h-[48px] min-w-[48px]'} rounded-xl border inline-flex items-center justify-center shrink-0 disabled:opacity-35`}
+          style={activeSentenceSaved ? accentStyle : plainStyle}
+        >
+          <Bookmark className="w-5 h-5 shrink-0" aria-hidden="true" />
+          {isWideLandscape && <span>{t('Save')}</span>}
+        </Button>
+      )}
+      <Switch
+        data-testid="panel-lab-bubble-crop-toggle"
+        aria-label={cropLabel}
+        title={cropLabel}
+        checked={bubbleCropEnabled}
+        indicator={false}
+        onChange={onBubbleCropEnabledChange}
+        className={iconButton}
+        style={bubbleCropEnabled ? accentStyle : plainStyle}
+      >
+        <ImageIcon className="w-5 h-5" aria-hidden="true" />
+      </Switch>
+      <IconButton
+        variant="unstyled"
+        type="button"
+        data-testid="panel-lab-copy-btn"
+        aria-label={t('Copy')}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
+            setCopyErrorKey((current) => (current === activeSpeechKey ? null : current));
+          } catch {
+            setCopyErrorKey(activeSpeechKey);
+          }
+        }}
+        className={iconButton}
+        style={plainStyle}
+      >
+        <Copy className="w-5 h-5" aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        variant="unstyled"
+        type="button"
+        data-testid="panel-lab-edit-btn"
+        aria-label={t('Edit text')}
+        onClick={() => onEditDialogue(activePanel, selectedDialogueIndex)}
+        className={iconButton}
+        style={plainStyle}
+      >
+        <Pencil className="w-5 h-5" aria-hidden="true" />
+      </IconButton>
+    </div>
+  ) : null;
+
+  const studyPaneContent = (
+    <div
+      data-testid="panel-lab-study-pane"
+      className={isTwoPane ? 'flex-1 min-h-0 flex flex-col' : 'flex flex-col'}
+    >
+      {/* Drag handle on collapsible portrait sheet */}
+      {!isTwoPane && textOpen && (
         <div
-          ref={textRef}
+          aria-hidden="true"
+          className="pt-2 pb-1 flex justify-center shrink-0"
           onTouchStart={(e) => {
-            const oneFinger = e.touches.length === 1;
-            textDragRef.current = oneFinger && textRef.current?.scrollTop === 0 ? e.touches[0].clientY : null;
+            if (e.touches.length === 1) {
+              textDragRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+            }
           }}
           onTouchEnd={(e) => {
             const start = textDragRef.current;
             textDragRef.current = null;
-            if (textOpen && start !== null && e.changedTouches[0].clientY - start > SWIPE_PX) closeText();
+            if (!start) return;
+            const touch = e.changedTouches[0];
+            if (isVerticalSheetDismiss(touch.clientX - start.x, touch.clientY - start.y, SWIPE_PX)) {
+              closeText();
+            }
           }}
-          className={`overflow-y-auto overscroll-contain touch-pan-y ${
-            sideways && textOpen ? 'flex-1 min-h-0' : fullScreen ? 'max-h-[50dvh]' : 'max-h-[38dvh]'
-          }`}
-          style={{ backgroundColor: 'var(--reader-bg)' }}
         >
-        {activeDialogue && selectedDialogueIndex !== null && (
-          <div data-testid="panel-lab-text-sheet" className="px-4 sm:px-6 py-1 sm:py-3 space-y-1 sm:space-y-2">
-            {(activeDialogues.length > 1 || (settings.showSpeakerLabels && activeDialogue.speaker_id) || activeDialogue.reader_edited) && (
-              <p className="text-sm font-bold tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
-                {[
-                  settings.showSpeakerLabels && activeDialogue.speaker_id && t(activeDialogue.speaker_id),
-                  activeDialogue.reader_edited && (activeDialogue.reader_added ? t('Added bubble') : t('Edited')),
-                  activeDialogues.length > 1 && t('{number} of {total}', { number: selectedDialogueIndex + 1, total: activeDialogues.length }),
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </p>
+          <span
+            className="w-10 h-1 rounded-full"
+            style={{ backgroundColor: 'var(--reader-border)' }}
+          />
+        </div>
+      )}
+
+      {/* Study Card Header */}
+      {(isTwoPane || (textOpen && activeDialogue)) && (
+        <div
+          className={`shrink-0 flex items-center justify-between gap-2 border-b ${
+            isWideLandscape ? 'px-5 py-3' : 'px-3 sm:px-4 py-1.5'
+          }`}
+          style={{ borderColor: 'var(--reader-border)' }}
+        >
+          <div className="min-w-0 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-bold tabular-nums truncate">
+              {t('Panel {panelNumber} / {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}
+            </span>
+            {studyMeta && (
+              <span
+                className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold tabular-nums border"
+                style={{
+                  borderColor: 'var(--reader-border)',
+                  backgroundColor: 'var(--reader-bg)',
+                  color: 'var(--reader-text-muted)',
+                }}
+              >
+                {studyMeta}
+              </span>
             )}
+          </div>
+          {textOpen && activeDialogue && (
+            <IconButton
+              variant="unstyled"
+              type="button"
+              data-testid="panel-lab-hide-text-btn"
+              aria-label={t('Hide text')}
+              onClick={closeText}
+              className="min-h-[48px] min-w-[48px] rounded-xl inline-flex items-center justify-center shrink-0"
+              style={{ color: 'var(--reader-text-muted)' }}
+            >
+              <ChevronDown className="w-5 h-5" aria-hidden="true" />
+            </IconButton>
+          )}
+        </div>
+      )}
+
+      {/* Study Card Scrollable Body */}
+      <div
+        ref={textRef}
+        onTouchStart={(e) => {
+          const oneFinger = e.touches.length === 1;
+          textDragRef.current =
+            oneFinger && textRef.current?.scrollTop === 0
+              ? { x: e.touches[0].clientX, y: e.touches[0].clientY }
+              : null;
+        }}
+        onTouchEnd={(e) => {
+          const start = textDragRef.current;
+          textDragRef.current = null;
+          if (!textOpen || isTwoPane || !start) return;
+          const touch = e.changedTouches[0];
+          if (isVerticalSheetDismiss(touch.clientX - start.x, touch.clientY - start.y, SWIPE_PX)) {
+            closeText();
+          }
+        }}
+        className={`overflow-y-auto overscroll-contain touch-pan-y ${
+          isTwoPane ? 'flex-1 min-h-0' : fullScreen ? 'max-h-[44dvh]' : 'max-h-[38dvh]'
+        }`}
+        style={{ backgroundColor: isTwoPane ? 'var(--reader-surface)' : 'var(--reader-bg)' }}
+      >
+        {activeDialogue && selectedDialogueIndex !== null ? (
+          <div
+            data-testid="panel-lab-text-sheet"
+            className={`${isWideLandscape ? 'px-5 py-4 space-y-3' : 'px-3 sm:px-4 py-2 space-y-2'}`}
+          >
             {activeDialogue.edit_conflict && (
               <p role="status" data-testid="panel-lab-edit-conflict" className="text-sm font-bold" style={{ color: 'var(--reader-accent)' }}>
                 {t('OCR changed this line. Your edit was kept for review.')}
               </p>
             )}
 
-            <ComicLine
-              key={`${chapter.chapter_id}-${activeSpeechKey}`}
-              panelId={activePanel.panel_id}
-              lineIndex={selectedDialogueIndex}
-              line={activeDialogue}
-              settings={{ ...settings, ...textSettings }}
-              savedItemIds={savedItemIds}
-              spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
-              testId="panel-lab-dialogue"
-              onInspectWord={onInspectWord}
-              onInspectSentence={onInspectSentence}
-              onRevealTranslation={(line) => onRevealTranslation(activePanel.panel_id, selectedDialogueIndex, line)}
-            />
+            <div
+              className={isWideLandscape ? 'rounded-xl border p-4 space-y-2' : 'space-y-1.5'}
+              style={isWideLandscape ? { borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-bg)' } : undefined}
+            >
+              <ComicLine
+                key={`${chapter.chapter_id}-${activeSpeechKey}`}
+                panelId={activePanel.panel_id}
+                lineIndex={selectedDialogueIndex}
+                line={activeDialogue}
+                settings={{ ...settings, ...textSettings }}
+                savedItemIds={savedItemIds}
+                spokenWordIndex={isPlayingHere ? speakingWordIndex : null}
+                testId="panel-lab-dialogue"
+                onInspectWord={onInspectWord}
+                onInspectSentence={onInspectSentence}
+                onRevealTranslation={(line) => onRevealTranslation(activePanel.panel_id, selectedDialogueIndex, line)}
+              />
+            </div>
+
             {cropKey && bubbleBox && (
               <BubbleCropPreview
                 key={cropKey}
@@ -1352,195 +1368,539 @@ export const PanelFocusLab: React.FC<PanelFocusLabProps> = ({
                 {t('Something went wrong')}
               </p>
             )}
+            {!isTwoPane && studyActionStrip}
           </div>
-        )}
-        </div>
+        ) : isTwoPane ? (
+          <div className={`${isWideLandscape ? 'p-5 space-y-3' : 'p-3 space-y-2'}`}>
+            {activeDialogues.length > 0 ? (
+              <>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  data-testid="panel-lab-text-toggle-btn"
+                  onClick={() => openText(0)}
+                  className="w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center justify-center gap-2"
+                  style={accentStyle}
+                >
+                  <MessageSquareText className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>{t('Show text ({count})', { count: activeDialogues.length })}</span>
+                </Button>
+                <div className="space-y-2">
+                  {activeDialogues.map((entry, idx) => (
+                    <Button
+                      key={`${activePanel.panel_id}-preview-${idx}`}
+                      variant="unstyled"
+                      type="button"
+                      onClick={() => openText(idx)}
+                      className="w-full min-h-[48px] px-3 py-2 rounded-xl border text-start flex items-center gap-2.5"
+                      style={{
+                        borderColor: 'var(--reader-border)',
+                        backgroundColor: 'var(--reader-bg)',
+                        color: 'var(--reader-text)',
+                      }}
+                    >
+                      <span
+                        className="w-7 h-7 rounded-full text-xs font-extrabold tabular-nums flex items-center justify-center shrink-0 border"
+                        style={{
+                          borderColor: 'var(--reader-accent)',
+                          backgroundColor: 'var(--reader-surface)',
+                          color: 'var(--reader-text)',
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span
+                        lang={lineLanguage(entry)}
+                        className="min-w-0 flex-1 text-sm font-semibold truncate"
+                      >
+                        {lineText(entry, settings) || t('Text {index}', { index: idx + 1 })}
+                      </span>
+                    </Button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="py-6 text-center space-y-3">
+                <p className="text-sm font-medium" style={{ color: 'var(--reader-text-muted)' }}>
+                  {t('No text to read for this panel.')}
+                </p>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  onClick={() => onAddDialogue(activePanel)}
+                  className="min-h-[48px] px-4 rounded-xl border text-sm font-bold inline-flex items-center gap-2"
+                  style={plainStyle}
+                >
+                  <Plus className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{t('Add speech bubble')}</span>
+                </Button>
+              </div>
+            )}
+          </div>
+        ) : null}
+      </div>
 
-        {/* How far through the chapter */}
-        <div aria-hidden="true" className="h-[3px]" style={{ backgroundColor: 'var(--reader-border)' }}>
+      {/* Pinned action strip inside landscape Study Pane */}
+      {isTwoPane && activeDialogue && selectedDialogueIndex !== null && (
+        <div
+          className={`shrink-0 ${isWideLandscape ? 'px-5 pb-4' : 'px-3 pb-2 border-t'}`}
+          style={{ borderColor: 'var(--reader-border)' }}
+        >
+          {studyActionStrip}
+        </div>
+      )}
+    </div>
+  );
+
+  const navBarRow = (
+    <>
+      {!isWideLandscape && (
+        <div aria-hidden="true" className="h-[3px] shrink-0" style={{ backgroundColor: 'var(--reader-border)' }}>
           <div
             className="h-full"
             style={{ width: `${((safeIndex + 1) / totalPanels) * 100}%`, backgroundColor: 'var(--reader-accent)' }}
           />
         </div>
+      )}
+      <div className={`px-2 py-1.5 flex flex-wrap items-center gap-1.5 ${isWideLandscape ? 'sm:px-6' : ''}`}>
+        <IconButton
+          variant="unstyled"
+          type="button"
+          data-testid="panel-lab-menu-btn"
+          aria-label={t('Reader menu')}
+          aria-haspopup="dialog"
+          onClick={() => setMenuOpen(true)}
+          className={iconButton}
+          style={plainStyle}
+        >
+          <Menu className="w-5 h-5" aria-hidden="true" />
+        </IconButton>
 
-        <div className={`px-2 py-0.5 sm:py-1.5 flex flex-wrap items-center gap-1 ${sideways ? '' : 'sm:px-6'}`}>
-          <IconButton variant="unstyled"
+        <div
+          data-testid="panel-lab-counter"
+          aria-hidden="true"
+          className="text-sm font-bold tabular-nums ltr:tracking-tight whitespace-nowrap px-0.5"
+        >
+          {safeIndex + 1}/{totalPanels}
+        </div>
+
+        {isWideLandscape && (
+          <input
+            type="range"
+            min={1}
+            max={Math.max(1, totalPanels)}
+            value={safeIndex + 1}
+            aria-label={t('Panel {panelNumber} of {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}
+            onChange={(e) => {
+              const nextIdx = Number(e.target.value) - 1;
+              if (Number.isFinite(nextIdx)) goToPanel(nextIdx, textOpen ? 'first' : 'closed');
+            }}
+            className="flex-1 min-w-[80px] max-w-md mx-2 cursor-pointer"
+            style={{ accentColor: 'var(--reader-accent)' }}
+          />
+        )}
+
+        {!isTwoPane && !textOpen && activeDialogues.length > 0 && (
+          <IconButton
+            variant="unstyled"
             type="button"
-            data-testid="panel-lab-menu-btn"
-            aria-label={t('Reader menu')}
-            aria-haspopup="dialog"
-            onClick={() => setMenuOpen(true)}
+            data-testid="panel-lab-text-toggle-btn"
+            aria-label={t('Show text ({count})', { count: activeDialogues.length })}
+            onClick={() => openText(0)}
             className={iconButton}
             style={plainStyle}
           >
-            <Menu className="w-5 h-5" aria-hidden="true" />
+            <MessageSquareText className="w-5 h-5" aria-hidden="true" />
           </IconButton>
+        )}
 
-          {textOpen && activeDialogue && (
-            <>
-              <Button variant="unstyled"
-                type="button"
-                data-testid="panel-lab-listen-btn"
-                aria-label={isPlayingHere ? t('Stop') : t('Listen')}
-                aria-pressed={isPlayingHere}
-                onClick={() =>
-                  onSpeakText({
-                    id: activeSpeechKey,
-                    kana: activeDialogue.spaced_kana,
-                    originalJp: activeDialogue.original_jp,
-                    lang: activeLanguage,
-                    kind: 'sentence',
-                    syncTokens: lineSyncTokens(activeDialogue, settings),
-                  })
-                }
-                className={iconButton}
-                style={isPlayingHere || isLoadingHere ? accentStyle : plainStyle}
-              >
-                {isLoadingHere ? (
-                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-                ) : isPlayingHere ? (
-                  <Square className="w-5 h-5 fill-current" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="w-5 h-5" aria-hidden="true" />
-                )}
-              </Button>
-              {!isReadersLanguage(activeLanguage, settings.readerLanguage) && (
-                <IconButton variant="unstyled"
-                  type="button"
-                  data-testid="panel-lab-translate-btn"
-                  aria-label={activeSentenceSaved ? t('Translate (saved)') : t('Translate')}
-                  onClick={() => onInspectSentence(activeDialogue)}
-                  className={iconButton}
-                  style={activeSentenceSaved ? accentStyle : plainStyle}
-                >
-                  <Languages className="w-5 h-5" aria-hidden="true" />
-                </IconButton>
-              )}
-              <Switch
-                data-testid="panel-lab-bubble-crop-toggle"
-                aria-label={cropLabel}
-                title={cropLabel}
-                checked={bubbleCropEnabled}
-                indicator={false}
-                onChange={onBubbleCropEnabledChange}
-                className={iconButton}
-                style={bubbleCropEnabled ? accentStyle : plainStyle}
-              >
-                <ImageIcon className="w-5 h-5" aria-hidden="true" />
-              </Switch>
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="panel-lab-copy-btn"
-                aria-label={t('Copy')}
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(lineToCopy(activeDialogue).text);
-                    setCopyErrorKey((current) => (current === activeSpeechKey ? null : current));
-                  } catch {
-                    setCopyErrorKey(activeSpeechKey);
-                  }
-                }}
-                className={iconButton}
-                style={plainStyle}
-              >
-                <Copy className="w-5 h-5" aria-hidden="true" />
-              </IconButton>
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="panel-lab-save-sentence-btn"
-                aria-label={t('Save')}
-                onClick={() => onInspectSentence(activeDialogue)}
-                className={iconButton}
-                style={plainStyle}
-              >
-                <Bookmark className="w-5 h-5" aria-hidden="true" />
-              </IconButton>
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="panel-lab-edit-btn"
-                aria-label={t('Edit text')}
-                onClick={() => selectedDialogueIndex !== null && onEditDialogue(activePanel, selectedDialogueIndex)}
-                className={iconButton}
-                style={plainStyle}
-              >
-                <Pencil className="w-5 h-5" aria-hidden="true" />
-              </IconButton>
-              <IconButton variant="unstyled"
-                type="button"
-                data-testid="panel-lab-hide-text-btn"
-                aria-label={t('Hide text')}
-                onClick={closeText}
-                className={iconButton}
-                style={plainStyle}
-              >
-                <ChevronDown className="w-5 h-5" aria-hidden="true" />
-              </IconButton>
-            </>
-          )}
-
-          <div
-            data-testid="panel-lab-counter"
-            // The status below says it in words
-            aria-hidden="true"
-            className={textOpen ? 'sr-only' : 'text-sm font-bold tabular-nums ltr:tracking-tight whitespace-nowrap'}
+        {!fullScreen && (
+          <IconButton
+            variant="unstyled"
+            type="button"
+            data-testid="panel-lab-fullscreen-btn"
+            aria-label={t('Full screen')}
+            aria-pressed={false}
+            onClick={() => setFullScreen(true)}
+            className={`${iconButton} ${!isTwoPane && !textOpen && activeDialogues.length > 0 ? 'hidden min-[360px]:inline-flex' : ''}`}
+            style={plainStyle}
           >
-            {safeIndex + 1}/{totalPanels}
-          </div>
+            <Maximize className="w-5 h-5" aria-hidden="true" />
+          </IconButton>
+        )}
 
-          {!textOpen && activeDialogues.length > 0 && (
-            <IconButton variant="unstyled"
-              type="button"
-              data-testid="panel-lab-text-toggle-btn"
-              aria-label={t('Show text ({count})', { count: activeDialogues.length })}
-              onClick={() => openText(0)}
-              className={`${iconButton} ms-auto`}
-              style={plainStyle}
-            >
-              <MessageSquareText className="w-5 h-5" aria-hidden="true" />
-            </IconButton>
-          )}
-
-          {/* The pair follows the swipe direction */}
-          <div
-            className={`flex items-center justify-end gap-1 ${textOpen ? 'flex-1 min-w-fit' : activeDialogues.length > 0 ? '' : 'ms-auto'} ${nextFirst ? 'flex-row-reverse' : ''}`}
+        {/* The pair follows the swipe direction */}
+        <div
+          className={`ms-auto flex items-center justify-end gap-1.5 shrink-0 max-w-full ${nextFirst ? 'flex-row-reverse' : ''}`}
+        >
+          <Button
+            variant="unstyled"
+            type="button"
+            data-testid="panel-lab-prev-btn"
+            disabled={!previousIsBubble && safeIndex === 0 && !hasPrevChapter}
+            aria-label={previousIsBubble ? t('Previous bubble') : safeIndex > 0 ? t('Previous panel') : t('Previous chapter')}
+            onClick={stepBack}
+            className={iconButton}
+            style={plainStyle}
           >
-            <Button variant="unstyled"
-              type="button"
-              data-testid="panel-lab-prev-btn"
-              disabled={!previousIsBubble && safeIndex === 0 && !hasPrevChapter}
-              aria-label={previousIsBubble ? t('Previous bubble') : safeIndex > 0 ? t('Previous panel') : t('Previous chapter')}
-              onClick={stepBack}
-              className={iconButton}
-              style={plainStyle}
-            >
-              {leftStep > 0 ? (
-                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-              ) : (
-                <ChevronRight className="w-5 h-5" aria-hidden="true" />
-              )}
-            </Button>
-            <Button variant="unstyled"
-              type="button"
-              data-testid="panel-lab-next-btn"
-              disabled={nextEnds && !hasNextChapter}
-              aria-label={nextIsBubble ? t('Next bubble') : nextEnds ? t('Next chapter') : t('Next panel')}
-              onClick={stepForward}
-              className={`min-h-[52px] ${textOpen ? 'flex-1 max-w-[180px] min-w-fit' : 'min-w-[104px]'} px-2 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 whitespace-nowrap disabled:opacity-35 ${
-                nextFirst ? 'flex-row-reverse' : ''
-              }`}
-              style={accentStyle}
-            >
-              <span>{nextEnds && hasNextChapter ? t('Next ch.') : t('Next')}</span>
-              {leftStep > 0 ? (
-                <ChevronRight className={nextArrow} aria-hidden="true" />
-              ) : (
-                <ChevronLeft className={nextArrow} aria-hidden="true" />
-              )}
-            </Button>
-          </div>
+            {leftStep > 0 ? (
+              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="w-5 h-5" aria-hidden="true" />
+            )}
+          </Button>
+          <Button
+            variant="unstyled"
+            type="button"
+            data-testid="panel-lab-next-btn"
+            disabled={nextEnds && !hasNextChapter}
+            aria-label={nextIsBubble ? t('Next bubble') : nextEnds ? t('Next chapter') : t('Next panel')}
+            onClick={stepForward}
+            className={`min-h-[48px] min-w-[76px] sm:min-w-[104px] max-w-full px-3 rounded-xl border text-base font-bold inline-flex items-center justify-center gap-1 en:whitespace-nowrap disabled:opacity-35 ${
+              nextFirst ? 'flex-row-reverse' : ''
+            }`}
+            style={accentStyle}
+          >
+            <span className="min-w-0">{nextEnds && hasNextChapter ? t('Next ch.') : t('Next')}</span>
+            {leftStep > 0 ? (
+              <ChevronRight className={nextArrow} aria-hidden="true" />
+            ) : (
+              <ChevronLeft className={nextArrow} aria-hidden="true" />
+            )}
+          </Button>
         </div>
       </div>
+    </>
+  );
+
+  const stageSection = (
+    <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+      {!STORE_BUILD && panelWork && !fullScreen && !splittingPanels && (
+        <div className="shrink-0 px-3 py-2 border-b" style={{ borderColor: 'var(--reader-border)' }}>
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={onRequestSplitPanels}
+            data-testid="split-chapter-panels-btn"
+            className="w-full sm:w-auto min-h-[48px] px-5 rounded-xl text-base font-bold inline-flex items-center justify-center gap-2"
+            style={accentStyle}
+          >
+            <Scissors className="w-5 h-5 shrink-0" aria-hidden="true" />
+            <span>{cutLabel}</span>
+          </Button>
+        </div>
+      )}
+      {splittingPanels && (
+        <div className="shrink-0 px-4 py-3 border-b" style={{ borderColor: 'var(--reader-border)' }}>
+          <ConversionProgressBar progress={splitProgress} />
+        </div>
+      )}
+      {splitError && (
+        <p
+          role="alert"
+          className="shrink-0 px-4 py-2.5 text-sm font-bold border-b"
+          style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+        >
+          {splitError}
+        </p>
+      )}
+
+      <div ref={stageRef} className="flex-1 min-h-0 relative overflow-hidden">
+        {navMode === 'swipe' ? (
+          <div
+            data-testid="panel-lab-swipe-stage"
+            {...swipeHandlers}
+            onClickCapture={(e) => {
+              if (!draggedRef.current) return;
+              draggedRef.current = false;
+              e.stopPropagation();
+            }}
+            onClick={(e) => handleArtTap(e, activePanel)}
+            className={`absolute inset-0 flex items-center justify-center ${
+              isZoomed ? '[touch-action:pan-x_pan-y]' : fullScreen ? 'touch-none' : 'touch-pan-y'
+            }`}
+          >
+            <div
+              className="w-full h-full transition-transform duration-150 ease-out motion-reduce:transition-none"
+              style={{ transform: dragOffsetX !== 0 ? `translateX(${dragOffsetX}px)` : undefined }}
+            >
+              <InteractivePanelCanvas
+                panel={activePanel}
+                panelNumber={safeIndex + 1}
+                totalPanels={totalPanels}
+                activeDialogueIndex={selectedDialogueIndex}
+                showBubbleHints={showBubbleHints}
+                zoomToBubble={settings.panelZoomToBubble}
+                room={room}
+                zoom={zoomOf(activePanel)}
+                onZoom={(zoom) => setZoomed({ panelId: activePanel.panel_id, zoom })}
+                onPinchEnd={startReading}
+                onSelectBubble={(dIdx, e) => handleArtTap(e, activePanel, () => openText(dIdx))}
+                drawingBubble={drawingBubble}
+                onBubbleBox={(box) => {
+                  setDrawingBubble(false);
+                  onAddDialogue(activePanel, box);
+                }}
+              />
+            </div>
+          </div>
+        ) : (
+          <div
+            ref={scrollContainerRef}
+            data-testid="panel-lab-scroll-stage"
+            className="absolute inset-0 overflow-y-auto overscroll-contain snap-y snap-mandatory"
+          >
+            {panels.map((panel, idx) => (
+              <div
+                key={panel.panel_id}
+                ref={(el) => {
+                  scrollCardRefs.current[idx] = el;
+                }}
+                data-panel-idx={idx}
+                onClick={(e) => handleArtTap(e, panel)}
+                className="snap-start flex items-center justify-center"
+                style={{ height: room.height }}
+              >
+                <InteractivePanelCanvas
+                  panel={panel}
+                  panelNumber={idx + 1}
+                  totalPanels={totalPanels}
+                  activeDialogueIndex={idx === safeIndex ? selectedDialogueIndex : null}
+                  showBubbleHints={showBubbleHints}
+                  zoomToBubble={settings.panelZoomToBubble}
+                  room={room}
+                  zoom={zoomOf(panel)}
+                  lazy={Math.abs(idx - safeIndex) > 2}
+                  onZoom={(zoom) => setZoomed({ panelId: panel.panel_id, zoom })}
+                  onPinchEnd={startReading}
+                  onSelectBubble={(dIdx, e) =>
+                    handleArtTap(e, panel, () => {
+                      if (idx !== safeIndex) moveTo(idx);
+                      openText(dIdx);
+                    })
+                  }
+                  drawingBubble={drawingBubble && idx === safeIndex}
+                  onBubbleBox={(box) => {
+                    if (idx !== safeIndex) moveTo(idx);
+                    setDrawingBubble(false);
+                    onAddDialogue(panel, box);
+                  }}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Subtle panel pill on top-start */}
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute top-2 start-2 z-20 px-2.5 py-1 rounded-full text-xs font-bold tabular-nums border shadow-sm transition-opacity duration-300 motion-reduce:transition-none ${
+            controlsHidden ? 'opacity-0' : ''
+          }`}
+          style={{
+            borderColor: 'var(--reader-border)',
+            backgroundColor: 'color-mix(in srgb, var(--reader-surface) 88%, transparent)',
+            color: 'var(--reader-text)',
+          }}
+        >
+          {t('Panel {panelNumber}', { panelNumber: safeIndex + 1 })}
+        </div>
+
+        {/* Fullscreen top-end controls: Options + Exit full screen */}
+        {fullScreen && (
+          <div
+            className={`absolute top-2 end-2 z-30 flex items-center gap-2 transition-opacity duration-300 motion-reduce:transition-none ${
+              controlsHidden ? 'opacity-0 pointer-events-none' : ''
+            }`}
+          >
+            <IconButton
+              variant="unstyled"
+              type="button"
+              data-testid="panel-lab-display"
+              aria-label={t('Options')}
+              aria-haspopup="dialog"
+              onClick={onOpenDisplay}
+              className={`${iconButton} shadow-lg`}
+              style={plainStyle}
+            >
+              <ALargeSmall className="w-6 h-6" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              variant="unstyled"
+              type="button"
+              data-testid="panel-lab-fullscreen-btn"
+              aria-label={t('Full screen')}
+              aria-pressed={true}
+              onClick={() => setFullScreen(false)}
+              className={`${iconButton} shadow-lg`}
+              style={accentStyle}
+            >
+              <Minimize2 className="w-5 h-5" aria-hidden="true" />
+            </IconButton>
+          </div>
+        )}
+
+        {drawingBubble && (
+          <div
+            role="status"
+            data-testid="panel-lab-draw-hint"
+            className="absolute top-14 inset-x-3 z-30 flex flex-wrap items-center gap-2 rounded-xl border-2 p-3 text-sm font-bold shadow-lg"
+            style={{
+              borderColor: 'var(--reader-accent)',
+              backgroundColor: 'var(--reader-bg)',
+              color: 'var(--reader-text)',
+            }}
+          >
+            <span className="flex-1 min-w-0">{t('Drag on the panel to draw the missing speech bubble.')}</span>
+            <Button
+              variant="unstyled"
+              type="button"
+              onClick={() => setDrawingBubble(false)}
+              className="min-h-[44px] px-3 rounded-xl border text-sm font-bold"
+              style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
+            >
+              {t('Cancel')}
+            </Button>
+          </div>
+        )}
+        {showHint && (
+          <div className="absolute inset-0 p-3 flex pointer-events-none z-30">
+            <div
+              role="group"
+              aria-label={t('How Panel Lab works')}
+              data-testid="panel-lab-hint"
+              className="m-auto max-w-sm max-h-full overflow-y-auto pointer-events-auto rounded-2xl border-2 p-4 space-y-3 text-base font-semibold leading-snug shadow-lg"
+              style={{
+                borderColor: 'var(--reader-text)',
+                backgroundColor: 'var(--reader-bg)',
+                color: 'var(--reader-text)',
+              }}
+            >
+              <p>{t('One panel at a time. Next shows each bubble, then the next panel.')}</p>
+              <p>{t('Pinch to zoom.')}</p>
+              <Button
+                variant="unstyled"
+                type="button"
+                onClick={closeHint}
+                className="w-full min-h-[52px] rounded-xl text-base font-bold"
+                style={accentStyle}
+              >
+                {t('Start')}
+              </Button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  return (
+    <section
+      ref={labSectionRef}
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest('button, input, textarea, a') || window.getSelection()?.toString()) return;
+        event.preventDefault();
+        setMenuOpen(true);
+      }}
+      aria-label={t('Panel Lab')}
+      data-testid="panel-focus-lab"
+      data-full-screen={fullScreen}
+      data-layout-mode={layoutMode}
+      className={`min-w-0 flex ${isCompactLandscape ? 'flex-row' : 'flex-col'} ${
+        fullScreen ? 'fixed inset-0 z-40' : 'relative w-full flex-1 min-h-0 h-full'
+      }`}
+      style={{
+        backgroundColor: 'var(--reader-panel-bg)',
+        ...(fullScreen && {
+          paddingTop: 'env(safe-area-inset-top, 0px)',
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
+        }),
+      }}
+    >
+      {isWideLandscape ? (
+        <>
+          <div className="flex-1 min-h-0 flex flex-row">
+            {stageSection}
+            <aside
+              className="shrink-0 min-h-0 border-s flex flex-col"
+              style={{
+                width: paneWidth,
+                borderColor: 'var(--reader-border)',
+                backgroundColor: 'var(--reader-surface)',
+              }}
+            >
+              {studyPaneContent}
+            </aside>
+          </div>
+          <div
+            ref={dockRef}
+            data-testid="panel-lab-bottom-dock"
+            data-hidden={false}
+            onFocusCapture={(e) => {
+              if (e.target.matches(':focus-visible')) showControls();
+            }}
+            className="shrink-0 border-t z-30"
+            style={{
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
+            }}
+          >
+            {navBarRow}
+          </div>
+        </>
+      ) : (
+        <>
+          {stageSection}
+          <div
+            ref={dockRef}
+            {...(controlsFloat && swipeHandlers)}
+            data-testid="panel-lab-bottom-dock"
+            data-hidden={controlsHidden}
+            onFocusCapture={(e) => {
+              if (e.target.matches(':focus-visible')) showControls();
+            }}
+            className={`z-30 transition-opacity duration-300 motion-reduce:transition-none ${
+              isCompactLandscape
+                ? 'shrink-0 border-s flex flex-col min-h-0'
+                : controlsFloat
+                  ? 'absolute bottom-0 inset-x-0 border-t touch-none'
+                  : 'relative shrink-0 border-t'
+            } ${controlsHidden ? 'opacity-0 pointer-events-none' : ''}`}
+            style={{
+              ...(isCompactLandscape ? { width: paneWidth } : undefined),
+              borderColor: 'var(--reader-border)',
+              backgroundColor: 'var(--reader-surface)',
+              paddingBottom: fullScreen ? 'env(safe-area-inset-bottom, 0px)' : undefined,
+            }}
+          >
+            {isCompactLandscape ? (
+              <>
+                {studyPaneContent}
+                <div className="shrink-0 border-t" style={{ borderColor: 'var(--reader-border)' }}>
+                  {navBarRow}
+                </div>
+              </>
+            ) : (
+              <>
+                {textOpen && activeDialogue && studyPaneContent}
+                {navBarRow}
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Moving on is said once and whole. The text itself holds buttons, which would be read out one by one. */}
+      <p role="status" data-testid="panel-lab-status" className="sr-only">
+        {t('Panel {panelNumber} of {totalPanels}', { panelNumber: safeIndex + 1, totalPanels })}.{' '}
+        {activeDialogue ? (
+          <span lang={activeLanguage}>{lineText(activeDialogue, settings)}</span>
+        ) : (
+          activeDialogues.length === 0 && t('No text.')
+        )}
+      </p>
 
       {menuOpen && (
         <PanelLabMenu
