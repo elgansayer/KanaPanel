@@ -32,7 +32,7 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   assert.equal((await fetch(`${site}/sw.js`)).headers.get('cache-control'), 'no-store');
-  for (const path of ['/app', '/app/comics', '/app/island', '/app/guide', '/admin']) {
+  for (const path of ['/app', '/app/comics', '/app/library', '/app/island', '/app/guide', '/admin']) {
     assert.equal((await fetch(site + path)).headers.get('permissions-policy'), 'camera=(), microphone=(self), geolocation=()');
   }
   for (const path of ['/', '/th', '/app/privacy/', '/app/account-deletion/', '/api/health']) {

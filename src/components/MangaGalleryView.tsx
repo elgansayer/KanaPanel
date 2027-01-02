@@ -67,6 +67,8 @@ interface MangaGalleryViewProps {
   hasMoreCommunitySeries: boolean;
   loadingMoreCommunitySeries: boolean;
   onLoadMoreCommunitySeries: () => void;
+  /** `library` shows only comics from the community and KanaPanel, never the reader's own. */
+  place?: 'mine' | 'library';
 }
 
 /** Only comics from a publisher's site have more chapters to look for. */
@@ -122,8 +124,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   hasMoreCommunitySeries,
   loadingMoreCommunitySeries,
   onLoadMoreCommunitySeries,
+  place = 'mine',
 }) => {
-  const filter = useComicFilter(seriesList, readerLanguage, activeSeriesSlug, profileId, studyLanguage);
+  // The Library gets new comics from the community and KanaPanel; My comics keeps only the reader's own.
+  const library = place === 'library';
+  const pool = useMemo(
+    () => library ? seriesList.filter((s) => s.is_community || s.is_gallery) : seriesList.filter((s) => !s.is_community && !s.is_gallery),
+    [library, seriesList],
+  );
+  const filter = useComicFilter(pool, readerLanguage, activeSeriesSlug, profileId, studyLanguage, !library);
   const { found } = filter;
   const pageKey = JSON.stringify([filter.words, filter.languages, filter.tags, filter.collection]);
   const [detailsSlug, setDetailsSlug] = useState<string | null>(null);
@@ -133,10 +142,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
   const editions = useLibraryEditions(seriesList);
   const { mine: owned, shared } = partitionProfileComics(found, profileId);
-  const mine = owned.filter((comic) => !editions.archived.has(comic.series_slug));
+  const mine = library ? [] : owned.filter((comic) => !editions.archived.has(comic.series_slug));
   const { groups, grouped } = useLibrarySeries(mine, progressBySeries);
   const free = readersLanguageFirst(found.filter((s) => s.is_gallery), readerLanguage);
-  const current = filter.active ? undefined : found.find((s) => s.series_slug === activeSeriesSlug && !editions.archived.has(s.series_slug));
+  const community = readersLanguageFirst(found.filter((s) => s.is_community), readerLanguage);
+  const current = filter.active
+    ? undefined
+    : library
+      ? found.find((s) => s.series_slug === activeSeriesSlug)
+      : found.find((s) => s.series_slug === activeSeriesSlug && !editions.archived.has(s.series_slug));
   const others = mine.filter((s) => s !== current && !grouped.has(s.series_slug));
 
   const chapterCount = (s: SeriesEntry) =>
@@ -226,15 +240,15 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const availableComics = useMemo(() => {
-    const { mine, shared } = partitionProfileComics(seriesList, profileId);
+    const { mine, shared } = partitionProfileComics(pool, profileId);
     const visible = new Set([...mine, ...shared]);
-    return seriesList.filter((comic) => !editions.archived.has(comic.series_slug) && (comic.is_gallery || visible.has(comic)));
-  }, [editions.archived, profileId, seriesList]);
+    return pool.filter((comic) => !editions.archived.has(comic.series_slug) && (comic.is_gallery || visible.has(comic)));
+  }, [editions.archived, profileId, pool]);
 
   const libraryCount = useMemo(() => {
-    const { mine, shared } = partitionProfileComics(seriesList, profileId);
+    const { mine, shared } = partitionProfileComics(pool, profileId);
     return mine.filter((comic) => !editions.archived.has(comic.series_slug)).length + shared.length;
-  }, [editions.archived, profileId, seriesList]);
+  }, [editions.archived, profileId, pool]);
 
   const isList = libraryLayout === 'list';
   const isAuto = libraryLayout === 'auto';
@@ -352,16 +366,20 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       : activePlace ?? status(current)
     : '';
   const showHeaderActions = others.length > 0 || hasMoreCloudSeries;
+  const othersCount = library ? free.length + community.length : others.length;
+  const hasMoreInPlace = library ? hasMoreCommunitySeries : hasMoreCloudSeries;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-7 space-y-4 sm:space-y-6">
       <div className="space-y-0.5">
-        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('My comics')}</h1>
-        {(libraryCount > 0 || savedItems.length > 0) && (
+        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{library ? t('Library') : t('My comics')}</h1>
+        {((library ? othersCount > 0 : libraryCount > 0) || (!library && savedItems.length > 0)) && (
           <p className="text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
             {[
-              libraryCount > 0 ? plural(libraryCount, '{count} comic', '{count} comics') : '',
-              savedItems.length > 0 ? t('Language Island ({count})', { count: savedItems.length }) : '',
+              library
+                ? othersCount > 0 ? plural(othersCount, '{count} comic', '{count} comics') : ''
+                : libraryCount > 0 ? plural(libraryCount, '{count} comic', '{count} comics') : '',
+              !library && savedItems.length > 0 ? t('Language Island ({count})', { count: savedItems.length }) : '',
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -442,7 +460,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             </section>
           )}
 
-          {!filter.active && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
+          {!filter.active && !library && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
         </div>
       )}
 
@@ -450,6 +468,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
       {!filter.freeOnly && (
         <>
+          {!library && <>
           <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
             <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
           </div>
@@ -462,7 +481,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
             onRestoreEarlierPages={onRestoreEarlierPages}
           />
 
-          {showHeaderActions && (
+          {!library && showHeaderActions && (
             <section aria-labelledby="my-comics-heading" className="space-y-3">
               <h2 id="my-comics-heading" className="text-lg font-bold">
                 {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
@@ -472,8 +491,9 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
                 loadMore(t('Show more of my comics'), loadingMoreCloudSeries, onLoadMoreCloudSeries, 'gallery-load-more-btn')}
             </section>
           )}
+          </>}
 
-          {(shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
+          {!library && (shared.some((s) => s !== current) || hasMoreCommunitySeries) && (
             <section aria-labelledby="shared-comics-heading" className="space-y-3">
               <h2 id="shared-comics-heading" className="text-lg font-bold">
                 {t('Shared by other readers')}
@@ -491,7 +511,31 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
         </>
       )}
 
-      {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>}
+      {library && free.length > 0 && (
+        <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>
+      )}
+
+      {library && (community.length > 0 || hasMoreCommunitySeries) && (
+        <section aria-labelledby="community-comics-heading" data-testid="community-comics" className="space-y-3">
+          <h2 id="community-comics-heading" className="text-xl font-bold">
+            {t('From the community')}
+          </h2>
+          <ComicsPage key={`community:${pageKey}`} comics={community} size={6} compact>{grid}</ComicsPage>
+          {hasMoreCommunitySeries &&
+            loadMore(
+              t('Show more of my comics'),
+              loadingMoreCommunitySeries,
+              onLoadMoreCommunitySeries,
+              'gallery-load-more-community-btn'
+            )}
+        </section>
+      )}
+
+      {library && othersCount === 0 && !filter.active && !hasMoreCommunitySeries && (
+        <p data-testid="library-empty" className="text-base leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+          {t('No community comics yet.')}
+        </p>
+      )}
 
       <p
         data-testid="gallery-legal-notice"

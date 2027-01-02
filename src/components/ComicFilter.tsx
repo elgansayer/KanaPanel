@@ -26,12 +26,15 @@ export function useComicFilter(
   activeSeriesSlug: string,
   profileId: string,
   studyLanguage: string,
+  /** The Library shows KanaPanel's free comics already, so it does not need the free-comics toggle. */
+  withFreeToggle = true,
 ) {
   const [words, setWords] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
+  // The Library shows KanaPanel's free comics together with the community's, without a separate choice.
   const sourceSeries = useMemo(
-    () => series.filter((comic) => Boolean(comic.is_gallery) === freeOnly),
-    [series, freeOnly],
+    () => withFreeToggle ? series.filter((comic) => Boolean(comic.is_gallery) === freeOnly) : series,
+    [series, freeOnly, withFreeToggle],
   );
   const [preference, setPreference] = useState(() => {
     const stored = readScopedStorage(window.localStorage, COMIC_LANGUAGE_STORAGE_KEY, profileId);
@@ -47,7 +50,8 @@ export function useComicFilter(
   });
   const [showAll, setShowAll] = useState(false);
   const reading = series.find((comic) => comic.series_slug === activeSeriesSlug);
-  const defaultLanguage = (freeOnly && studyLanguage) || (reading && seriesLanguage(reading)) || readerLanguage;
+  // The Library holds KanaPanel's free comics, which follow the language the reader is studying.
+  const defaultLanguage = (!withFreeToggle && studyLanguage) || readerLanguage;
   const languages = useMemo(
     () => showAll ? [] : preference?.length ? preference : [defaultLanguage],
     [showAll, preference, defaultLanguage],
@@ -142,7 +146,7 @@ export function useComicFilter(
     discoveryLanguages: !showAll && !preference?.length && studyLanguage ? [studyLanguage] : languages,
     tags, setTags: updateTags, availableTags, collection, setCollection: updateCollection, collections,
     smartCollections: profileSmartCollections, smartCollectionId, saveSmartCollection, selectSmartCollection, deleteSmartCollection,
-    freeOnly, setFreeOnly, hasComics: sourceSeries.length > 0,
+    freeOnly, setFreeOnly, withFreeToggle, hasComics: sourceSeries.length > 0,
     active: Boolean(freeOnly || words.trim() || tags.length || collection || smartCollectionId),
   };
 }
@@ -376,7 +380,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({
             </form>
 
             <div className="space-y-3">
-              <div>
+              {filter.withFreeToggle && <div>
                 <Button
                   type="button"
                   variant={filter.freeOnly ? 'primary' : 'default'}
@@ -387,7 +391,7 @@ export const ComicFilter: React.FC<ComicFilterProps> = ({
                 >
                   {t('KanaPanel comics')}
                 </Button>
-              </div>
+              </div>}
 
               <div role="group" aria-label={t('Language')} data-testid="comic-language" className="space-y-2 min-w-0 max-w-full">
                 <p className="text-sm font-semibold" style={{ color: 'var(--reader-text-muted)' }}>

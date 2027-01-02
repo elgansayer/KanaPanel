@@ -1101,11 +1101,6 @@ try {
   await appComic.getByText('In your account').waitFor();
   await app.waitForFunction(() => [...document.querySelectorAll('main img')].some((el) => el.naturalWidth > 0));
   await app.getByTestId('link-comics-note').waitFor();
-  await showFreeComics(app);
-  assert.ok(
-    await app.getByTestId('link-comics-note').evaluate((note) => Boolean(note.compareDocumentPosition(document.querySelector('[data-testid="free-comics"]')) & Node.DOCUMENT_POSITION_FOLLOWING)),
-    'why a comic is missing is said before the free comics'
-  );
   await openComicFilters(app);
   await app.getByTestId('comic-free-filter').click();
   await closeComicFilters(app);
@@ -2069,10 +2064,14 @@ try {
   await closeComicFilters(guest);
   assert.equal(await guest.getByTestId('comic-free-lost-hat-en').count(), 0);
   await guest.reload();
-  await guest.getByRole('button', { name: 'My comics' }).click();
+  if (new URL(guest.url()).pathname === '/app') await guest.getByRole('navigation').last().getByRole('button', { name: 'Library', exact: true }).click();
+  await guest.getByRole('heading', { name: 'Library', exact: true }).waitFor();
+  await showFreeComics(guest);
+  await fits(guest, 'app-library');
+  await showFreeComics(guest);
   await openComicFilters(guest);
   await banglaPill.waitFor();
-  await showFreeComics(guest);
+  await closeComicFilters(guest);
   await fits(guest, 'app-free-comics');
   if (!(await banglaComic.count())) {
     await openComicFilters(guest);

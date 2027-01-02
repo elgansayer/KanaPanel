@@ -22,6 +22,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
+  BookMarked,
   LayoutGrid,
   LogIn,
   RefreshCw,
@@ -1772,7 +1773,7 @@ export default function App() {
 
   // 4. Account comics: read when the library opens, or at once when there is nothing else to read.
   // The phone app has no other list of them, so it always asks.
-  const needsCloudLibrary = activeView === 'gallery' || (libraryReady && (STORE_BUILD || !activeSeries));
+  const needsCloudLibrary = activeView === 'gallery' || activeView === 'library' || (libraryReady && (STORE_BUILD || !activeSeries));
   useEffect(() => {
     if (!needsCloudLibrary || !authReady || !user || !profileReady || galleryCloudLoadedRef.current) {
       return;
@@ -1835,7 +1836,7 @@ export default function App() {
 
   // 4b. Public Community Gallery query — runs when Gallery opens (or for guests too!) so everyone sees everyone's uploads
   useEffect(() => {
-    if (STORE_BUILD || activeView !== 'gallery') return;
+    if (STORE_BUILD || (activeView !== 'gallery' && activeView !== 'library')) return;
     let cancelled = false;
     void loadCommunitySeriesPage()
       .then((page) => {
@@ -6095,6 +6096,7 @@ export default function App() {
             [
               ['reader', t('Reader')],
               ['gallery', t('My comics')],
+              ['library', t('Library')],
               ['island', islandBadgeCount > 0 ? t('Language Island ({count})', { count: islandBadgeCount }) : t('Language Island')],
             ] as const
           ).map(([view, label]) => {
@@ -6118,7 +6120,7 @@ export default function App() {
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 sm:justify-self-end">
           {activeView === 'island' && <div ref={setIslandHeaderActions} className="empty:hidden" />}
-          {activeView === 'gallery' && <div ref={setGalleryHeaderActions} className="empty:hidden" />}
+          {(activeView === 'gallery' || activeView === 'library') && <div ref={setGalleryHeaderActions} className="empty:hidden" />}
 
           <Button variant="unstyled"
             type="button"
@@ -6265,10 +6267,10 @@ export default function App() {
             />
           </div>
         )}
-        {(activeView === 'gallery' || (!activeSeries && !chapterData && !loading)) && (
+        {((activeView === 'gallery' || activeView === 'library') || (!activeSeries && !chapterData && !loading)) && (
           <ImproveQuestion onChoose={() => setOptionsOpen('improve')} />
         )}
-        {activeView === 'gallery' ? (
+        {activeView === 'gallery' || (activeView === 'library' && !STORE_BUILD) ? (
           <Suspense
             fallback={
               <div className="py-20 text-center text-sm" style={{ color: 'var(--reader-text-muted)' }}>
@@ -6359,6 +6361,7 @@ export default function App() {
               hasMoreCommunitySeries={communitySeriesHasMore}
               loadingMoreCommunitySeries={loadingMoreCommunitySeries}
               onLoadMoreCommunitySeries={() => void handleLoadMoreCommunitySeries()}
+              place={activeView === 'library' ? 'library' : 'mine'}
             />
             )}
           </Suspense>
@@ -6966,6 +6969,7 @@ export default function App() {
             { id: 'reader', label: t('Reader'), name: t('Reader'), icon: BookOpen },
             // The short word keeps one line with very large text
             { id: 'gallery', label: t('Comics'), name: t('My comics'), icon: LayoutGrid },
+            { id: 'library', label: t('Library'), name: t('Library'), icon: BookMarked },
             { id: 'island', label: t('Island'), name: islandBadgeCount > 0 ? t('Island, {islandBadgeCount} saved', { islandBadgeCount }) : t('Island'), icon: Bookmark },
           ] as const
         ).map((tab) => {

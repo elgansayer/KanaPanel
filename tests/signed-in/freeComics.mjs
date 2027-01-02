@@ -17,11 +17,18 @@ export async function closeComicFilters(page) {
   }
 }
 
-/** Show KanaPanel’s free comics using the same filter that readers use. */
+/**
+ * The Library holds KanaPanel's free comics and the comics other readers shared, in the reader's
+ * menu language, which is the page's language.
+ */
 export async function showFreeComics(page) {
-  await openComicFilters(page);
-  const free = page.getByTestId('comic-free-filter');
-  await free.waitFor();
-  if ((await free.getAttribute('aria-pressed')) !== 'true') await free.click();
-  await closeComicFilters(page);
+  if (new URL(page.url()).pathname !== '/app/library') {
+    const lang = await page.evaluate(() => document.documentElement.lang || 'en');
+    const label = lang === 'en'
+      ? 'Library'
+      : JSON.parse(await page.evaluate((code) => fetch(`/menus/${code}.json`).then((r) => r.text()), lang)).Library;
+    await page.getByRole('navigation').last().getByRole('button', { name: label, exact: true }).click();
+    await page.waitForURL((url) => url.pathname === '/app/library');
+  }
+  await page.getByTestId('free-comics').waitFor();
 }
