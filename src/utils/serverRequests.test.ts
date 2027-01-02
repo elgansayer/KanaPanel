@@ -281,6 +281,48 @@ test('confirmed append preserves existing chapters and recovery remains private 
   assert.deepEqual(third.body.manifest.chapters.map((item: { title: string }) => item.title), ['Earlier chapter', 'New chapter', 'Another new chapter']);
 });
 
+test('local reprocess saves valid panels and leaves the chapter untouched when the batch is rejected', async () => {
+  const reader = 'local-reprocess';
+  const chapterId = 'chapter_0001';
+  const initialPanels = [{ panel_id: 'p1', image_url: '/data/page.webp', dialogues: [] }];
+  const created = await upload([[`${chapterId}/data.json`, {
+    chapter_id: chapterId, chapter_number: 1, title: 'Local', panels: initialPanels,
+  }]], reader);
+  assert.equal(created.status, 200);
+  const manifestUrl = created.body.manifestUrl as string;
+  const dataUrl = created.body.chapters[0].data_url as string;
+  const readPanels = async () => {
+    const response = await fetch(site + dataUrl, { headers: signedIn(reader) });
+    assert.equal(response.status, 200);
+    return ((await response.json()) as { panels: unknown[] }).panels;
+  };
+  const reprocess = (chapters: unknown[]) =>
+    post('/api/series/reprocess-upload-local', { seriesSlug: 'my-comic', manifestUrl, chapters }, reader);
+
+  const savedPanels = [{
+    panel_id: 'p2', image_url: '/data/page.webp',
+    dialogues: [{ speaker_id: 'ocr_1', original_jp: '猫', spaced_kana: '猫', bbox: [100, 100, 200, 200] }],
+  }];
+  const saved = await reprocess([{ chapter_id: chapterId, panels: savedPanels, panel_split_mode: 'gutter' }]);
+  assert.deepEqual([saved.status, saved.body.chapters], [200, 1]);
+  assert.deepEqual(await readPanels(), savedPanels);
+  const manifest = await (await fetch(site + manifestUrl, { headers: signedIn(reader) })).json();
+  assert.deepEqual(manifest.chapters[0].panel_count, 1);
+  assert.equal(manifest.chapters[0].has_spaced_kana, true);
+
+  const replacement = [{ panel_id: 'p3', image_url: '/data/page.webp', dialogues: [] }];
+  const duplicate = await reprocess([
+    { chapter_id: chapterId, panels: replacement },
+    { chapter_id: ` ${chapterId} `, panels: savedPanels },
+  ]);
+  assert.deepEqual([duplicate.status, duplicate.body.error], [400, 'Fix the missing or duplicate pages before adding this comic.']);
+  assert.deepEqual(await readPanels(), savedPanels, 'a rejected batch must not write an earlier chapter');
+
+  const huge = await reprocess([{ chapter_id: chapterId, panels: Array.from({ length: 2001 }, () => ({ panel_id: 'p' })) }]);
+  assert.equal(huge.status, 400);
+  assert.deepEqual(await readPanels(), savedPanels);
+});
+
 test('the panel cutter accepts large chapters after checking sign-in', async () => {
   const route = '/api/panels/split-chapter';
   const panels = Array.from({ length: 2001 }, (_, i) => ({
