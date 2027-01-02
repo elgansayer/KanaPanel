@@ -1541,7 +1541,11 @@ try {
   await desktop.getByTestId('panel-stream').waitFor();
   await desktop.locator('article[data-panel-id="whole-page-comic_p4"]').evaluate((el) => el.scrollIntoView({ block: 'start', behavior: 'instant' }));
   // Straight after scrolling, the page of the panel in view opens (clicked in place, as the bar is above the page).
-  await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
+  const openWholePageInPlace = async () => {
+    await desktop.getByTestId('chapter-more-btn').evaluate((button) => button.click());
+    await desktop.getByTestId('chapter-more-whole-page').click();
+  };
+  await openWholePageInPlace();
   const wholeImage = desktop.getByTestId('whole-page-image');
   await wholeImage.waitFor();
   await desktop.waitForFunction((el) => el.naturalWidth > 300, await wholeImage.elementHandle());
@@ -1569,7 +1573,7 @@ try {
     return Boolean(r && r.top < innerHeight / 2 && r.bottom > 0);
   }, { timeout: 5000 });
   // The next page has no uncut image, so the panel view shows its first panel there.
-  await desktop.getByTestId('reader-mode-whole-page').evaluate((el) => el.click());
+  await openWholePageInPlace();
   await desktop.getByTestId('whole-page-image').waitFor();
   await desktop.getByTestId('whole-page-next-btn').click();
   await desktop.getByTestId('panel-stream').waitFor();
