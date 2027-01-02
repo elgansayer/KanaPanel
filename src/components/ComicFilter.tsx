@@ -31,9 +31,10 @@ export function useComicFilter(
 ) {
   const [words, setWords] = useState('');
   const [freeOnly, setFreeOnly] = useState(false);
+  // The Library shows KanaPanel's free comics together with the community's, without a separate choice.
   const sourceSeries = useMemo(
-    () => series.filter((comic) => Boolean(comic.is_gallery) === freeOnly),
-    [series, freeOnly],
+    () => withFreeToggle ? series.filter((comic) => Boolean(comic.is_gallery) === freeOnly) : series,
+    [series, freeOnly, withFreeToggle],
   );
   const [preference, setPreference] = useState(() => {
     const stored = readScopedStorage(window.localStorage, COMIC_LANGUAGE_STORAGE_KEY, profileId);
