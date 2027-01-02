@@ -58,8 +58,18 @@ The sample comic test fixture uses the panel images, not full pages, so its resu
 
 Manga OCR and PaddleOCR were installed only in an isolated cache environment for these tests. The Python environments, model weights, generated fixtures and Tesseract trained data are kept outside the repository. The test scripts do not add Python OCR libraries to KanaPanel dependencies.
 
-## Current upload behavior and limits
+## Current upload, reprocess and language behavior
 
-Raw page images selected through the general upload picker use Smart mode automatically unless the reader already chose a mode. Smart runs browser OCR first. Sending pages with no recognized text or unclear text to Gemini requires separate unchecked choices; each selected-page request uses one conversion, and confident local lines are retained. Enhanced AI remains available for full PDF or image conversion. Offline mode never calls AI and can export a processed comic ZIP without signing in or uploading it to the account.
+- Signed-in readers on the web default unprocessed PDFs and image archives to processing. Already processed KanaPanel archives, Mokuro files and processed folders stay on **Show the pages**.
+- Raw page images selected through the general upload picker use **Smart** mode automatically unless the reader already chose a mode. Smart runs local OCR first (native OCR on supported phones, browser Tesseract.js otherwise). Sending pages with no recognized text or unclear text to Gemini requires separate unchecked choices; each selected-page request uses one conversion, and confident local lines are retained. Offline mode never calls AI and can export a processed comic ZIP without signing in or uploading it to the account.
+- Image archives uploaded with **Read with AI**, and uploaded comics processed with **More → Reprocess**, use the shared **server Smart** path: store or reuse the pages, run server-side Tesseract local OCR, then call Gemini only for pages with missing or low-confidence text (when enabled and credits are available). The reserved conversion is refunded when no AI call is made. No AI call can run without a successful reservation.
+- Local OCR offers **every language KanaPanel knows**. It uses a direct Tesseract model where one exists and falls back by script otherwise (`src/utils/localOcrLanguages.ts`); the server uses the same mapping and caches trained data under `data/cache/tesseract` (`KANAPANEL_TESSDATA_URL` overrides the download URL). Browser OCR still downloads the selected trained data on first use, so offline browser recognition needs that language data already on the device.
+- The benchmark above is small and not representative; Tesseract did not reliably read the five tested comic panels. Local Smart keeps AI fallback opt-in, and server Smart uses AI only as a fallback. Offline mode makes no accuracy claim for an untested language or page style.
 
-Browser OCR serves its worker and WebAssembly runtime with KanaPanel, but downloads the selected Tesseract trained data the first time that language is used. Offline browser recognition therefore requires that language data to already be available on the device. The benchmark above is small and not representative; Tesseract did not reliably read the five tested comic panels. Smart keeps AI fallback opt-in, and Offline makes no accuracy claim for an untested language or page style.
+Run the browser benchmark command again to reproduce the recorded baseline (with dependencies installed, trained data cached under `~/.cache/kanapanel-ocr-benchmark/tesseract`, on this host):
+
+```sh
+node scripts/benchmark-local-ocr.mjs
+```
+
+The run prints 0/5 exact Japanese sample-panel matches, 4/6 synthetic script matches, and the elapsed time. It does not require a Gemini key.

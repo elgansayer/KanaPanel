@@ -22,11 +22,13 @@ Local PDF reading supports up to 96 MiB, 600 pages and 180 MiB of rendered image
 
 ## Privacy and cost
 
-**Show the pages** opens an imported PDF or image comic without AI. KanaPanel reads embedded details and generates the first cover on the device. Choose whether to save a copy to your account. The store app starts with account sync unchecked for free imports. Community sharing is a separate choice on the web.
+**Show the pages** is the explicit choice to open an imported PDF or image comic without AI. Signed-in readers on the web now default unprocessed PDFs and image archives to processing; already processed KanaPanel archives, Mokuro files and processed folders stay on **Show the pages**. KanaPanel reads embedded details and generates the first cover on the device. Choose whether to save a copy to your account. The store app starts with account sync unchecked for free imports. Community sharing is a separate choice on the web.
 
-For supported page images, **Recognize page images offline** reads the text on your device without calling AI. Choose the text language and reading direction. The store app saves the result on the device. The browser exports a processed ZIP you can import later, without signing in or uploading it to your account. The browser may need an initial download of the selected language's recognition data. See [the local OCR notes](local-ocr-benchmark.md) for measured accuracy and limits.
+For supported page images, **Recognize page images offline** reads the text on your device without calling AI. Choose the text language and reading direction. The store app saves the result on the device. The browser exports a processed ZIP you can import later, without signing in or uploading it to your account. The browser may need an initial download of the selected language's recognition data. Local OCR offers every language KanaPanel knows, using the closest Tesseract language model or script fallback. See [the local OCR notes](local-ocr-benchmark.md) for measured accuracy and limits.
 
-On the web, **Smart** starts with local recognition. Clear text stays in the comic. Saving to your account requires confirmation to upload the page images and recognized text. Cloud assistance is a separate choice. Your fallback settings determine whether to send pages with missing or unclear text, or send unclear lines and nearby text for correction. Three separate options — to send pages with no recognized text, pages with unclear text, or unclear lines with nearby clear text — are unchecked by default, and each selected-page request uses one conversion when it calls AI. Local recognition is free. Review the conversion cost before approving any AI assistance.
+On the web, **Smart** starts with local recognition on the device or browser. Clear text stays in the comic. Saving to your account requires confirmation to upload the page images and recognized text. Cloud assistance is a separate choice. Your fallback settings determine whether to send pages with missing or unclear text, or send unclear lines and nearby text for correction. Three separate options — to send pages with no recognized text, pages with unclear text, or unclear lines with nearby clear text — are unchecked by default, and each selected-page request uses one conversion when it calls AI. Local recognition is free. Review the conversion cost before approving any AI assistance.
+
+For an unprocessed image archive, **Read with AI** first stores its pages and runs the server-side **Smart** path: server Tesseract local OCR first, then Gemini only for pages with missing or low-confidence text, when known. Stored chapters and tags are refreshed afterwards. If the local pass reads everything, the reserved conversion is returned. The same server Smart path is used by **Reprocess** on uploaded comics.
 
 Under **Other matches**, choose a catalogue to search. [Wikidata](https://www.wikidata.org/wiki/Wikidata:Main_Page) and [Open Library](https://openlibrary.org/developers/api) each require a separate action. The selected catalogue receives the title you enter and can see your IP address. KanaPanel compares the results with your other details on the device. Open Library provides the title, primary author, first publication year and work identifier when available. Wikidata can offer richer details depending on the record. Catalogue coverage varies by language and edition. You can review alternatives, edit the details or continue offline.
 
@@ -39,3 +41,15 @@ When the operator enables background conversion on the web, a signed-in reader c
 ## Update the library
 
 Open a comic's details and choose **Find comic information** to review suggested changes. You can also select several comics for batch enrichment. Approve the changes you want to keep, or undo them from the review window. Manual edits are protected. Series entries group suggested volumes and chapters and show the next unread one.
+
+## Process a comic again
+
+Open a comic's **More** (…) menu and choose **Reprocess**.
+
+- **Publisher-linked comics** re-run the publisher scrape and conversion pipeline from their source link.
+- **Uploaded comics** reread the pages already stored on the server, with no re-upload needed:
+  - **Smart** runs on-device/browser local OCR first. Only missing/unclear pages or lines are sent to Gemini when the visible fallback options are allowed.
+  - **Read with AI** runs server-side Smart: server Tesseract local OCR first, Gemini only for missing or low-confidence pages.
+- The sheet can be closed while work continues; the comic's gallery card shows **Reprocessing...** and progress when available.
+- Finished chapters are written atomically, then language/tag inference and account records are refreshed. Damaged chapters are left untouched rather than partially rewritten.
+- If the server restarts mid-job, the client stops polling, refreshes the comic, and shows a retry notice instead of hanging silently.
