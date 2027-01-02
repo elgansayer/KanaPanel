@@ -1,4 +1,4 @@
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Response } from 'express';
 import {
@@ -9,8 +9,13 @@ import {
   dictionaryReply,
   dictionaryShard,
   dictionaryTarget,
+  DICTIONARY_LANGUAGES,
+  DICTIONARY_TARGETS,
   MAX_DICTIONARY_BYTES,
   type DictionaryIndex,
+  type DictionaryLanguage,
+  type DictionaryPair,
+  type DictionaryTarget,
 } from '../utils/dictionary';
 
 const TTL_MS = 5 * 60 * 1000;
@@ -73,7 +78,24 @@ export function createDictionaryStore(root: string, maxCachedShardBytes = MAX_CA
     return loaded;
   }
 
+  async function downloadablePack(source: DictionaryLanguage, target: DictionaryTarget): Promise<string | null> {
+    const file = filepath(dictionaryPackKey(source, target), 'pack.json');
+    const info = await stat(file).catch(() => null);
+    return info?.isFile() && info.size <= MAX_DICTIONARY_BYTES ? file : null;
+  }
+
   return {
+    async available(): Promise<DictionaryPair[]> {
+      const editions = await Promise.all(DICTIONARY_TARGETS.map(async (target) => {
+        const directory = target === 'en' ? root : path.join(root, 'localized', target);
+        const names = await readdir(directory).catch((): string[] => []);
+        const pairs = await Promise.all(DICTIONARY_LANGUAGES.filter((source) => names.includes(source))
+          .map(async (source) => await downloadablePack(source, target) ? { source, target } : null));
+        return pairs.filter((pair) => pair !== null);
+      }));
+      return editions.flat();
+    },
+
     async lookup(text: string, written: string, source: string, target: string) {
       const language = dictionaryLanguage(source);
       const edition = dictionaryTarget(target);
@@ -94,9 +116,8 @@ export function createDictionaryStore(root: string, maxCachedShardBytes = MAX_CA
     async download(source: string, target: unknown, response: Response) {
       const language = dictionaryLanguage(source);
       const edition = dictionaryTarget(target);
-      const file = language && edition && filepath(dictionaryPackKey(language, edition), 'pack.json');
-      const info = file && await stat(file).catch(() => null);
-      if (!file || !info || !info.isFile() || info.size > MAX_DICTIONARY_BYTES) {
+      const file = language && edition && await downloadablePack(language, edition);
+      if (!file) {
         response.sendStatus(404);
         return;
       }

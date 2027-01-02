@@ -1520,5 +1520,8 @@
  "Beginner": "အစပြုသူ",
  "Read for fun": "ပျော်စရာအတွက်ဖတ်ပါ",
  "Build vocabulary": "စကားစုများ တည်ဆောက်",
- "Build a reading habit": "ဖတ်ရှုခြင်းအလေ့အထကိုတည်ဆောက်ပါ"
+ "Build a reading habit": "ဖတ်ရှုခြင်းအလေ့အထကိုတည်ဆောက်ပါ",
+ "Offline dictionaries": "အင်တာနက်မလိုသော အဘိဓာန်များ",
+ "No dictionaries downloaded.": "ဒေါင်းလုဒ်လုပ်ထားသော အဘိဓာန် မရှိပါ။",
+ "Credits": "ရင်းမြစ်များနှင့် ပါဝင်ကူညီသူများ"
 }

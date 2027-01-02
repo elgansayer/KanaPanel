@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
+  BookOpen,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
@@ -49,6 +50,7 @@ import { ConfirmButton } from './ConfirmButton';
 import { ImproveChoices, improveNow } from './ImproveKanaPanel';
 import { MakerChoice, makerLabel, usesKanaPanelVoices } from './MakerChoice';
 import { PWAInstallButton } from './PWAInstallButton';
+import { OfflineDictionaries } from './OfflineDictionaries';
 import { ReportProblem } from './ReportProblem';
 import { CAN_REPORT, count, useConsent } from '../utils/improve';
 import { useMakers } from '../utils/makers';
@@ -62,9 +64,11 @@ import type { StudyPlan } from '../utils/studyPlan';
 import { DENSITY_OPTIONS, THEME_PALETTES, type AppAppearance } from '../utils/appearanceModel';
 import { setReaderReduceMotion, useReaderReduceMotion } from '../utils/readerMotion';
 
-export type OptionsPage = 'quick-text' | 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'panels' | 'improve';
+export type OptionsPage = 'quick-text' | 'text' | 'display' | 'colours' | 'voice' | 'translation' | 'dictionaries' | 'panels' | 'improve';
 
 export interface AppOptionsProps {
+  signedIn: boolean;
+  online: boolean;
   appearance: AppAppearance;
   onAppearanceChange: (appearance: AppAppearance) => void;
   studyLanguage: string;
@@ -209,6 +213,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
   onChange,
   onPreviewVoice,
   onOpenAccountLegal,
+  signedIn,
+  online,
   appearance,
   onAppearanceChange,
   studyLanguage,
@@ -254,6 +260,7 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
     ), Icon: Contrast },
     { id: 'voice', title: t('Voice'), now: makerLabel('voice', makers), Icon: Volume2 },
     { id: 'translation', title: t('Language and translation'), now: t('{language}, by {maker}', { language: menuLanguageName(reader), maker: makerLabel('translation', makers) }), Icon: Languages },
+    { id: 'dictionaries', title: t('Offline dictionaries'), now: t('On this device'), Icon: BookOpen },
     { id: 'panels', title: t('Panel Lab'), now: settings.panelSwipeNext === 'left' ? t('Swipe left for next') : t('Swipe right for next'), Icon: PanelsTopLeft },
     ...(CAN_REPORT ? [{ id: 'improve' as const, title: t('Help improve KanaPanel'), now: improveNow(consent), Icon: HeartHandshake }] : []),
   ];
@@ -837,6 +844,8 @@ export const AccessibilityControls: React.FC<AccessibilityControlsProps> = ({
           </section>
         </>
       )}
+      {page === 'dictionaries' && <OfflineDictionaries signedIn={signedIn} online={online} />}
+
       {page === 'translation' && (
         <>
           <StudyLanguageControl languages={studyLanguages} language={studyLanguage} onChange={onStudyLanguageChange} />

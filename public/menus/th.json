@@ -1520,5 +1520,8 @@
  "Beginner": "ผู้เริ่มต้น",
  "Read for fun": "อ่านเพื่อความสนุก",
  "Build vocabulary": "เพิ่มคลังคำศัพท์",
- "Build a reading habit": "สร้างนิสัยรักการอ่าน"
+ "Build a reading habit": "สร้างนิสัยรักการอ่าน",
+ "Offline dictionaries": "พจนานุกรมออฟไลน์",
+ "No dictionaries downloaded.": "ยังไม่มีพจนานุกรมที่ดาวน์โหลดไว้",
+ "Credits": "แหล่งที่มาและผู้มีส่วนร่วม"
 }

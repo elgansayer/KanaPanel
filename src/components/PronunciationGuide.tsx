@@ -195,11 +195,6 @@ export function PronunciationGuide({
     return guide && pattern ? (
       <div data-testid="pronunciation-guide-inline" className="min-w-0 max-w-full leading-tight" style={{ fontSize: size }}>
         <Diagram lang={lang} kind={guide.kind} pattern={pattern} stroke={weight} compact />
-        {guide.source && (
-          <a className="text-[0.7em] underline" href={guide.source.href} target="_blank" rel="noreferrer" lang="en" dir="ltr">
-            {guide.source.name}
-          </a>
-        )}
       </div>
     ) : null;
   }
@@ -226,11 +221,14 @@ export function PronunciationGuide({
             </details>
           )}
           {guide.source && (
-            <p className="text-[0.8em]">
-              <a className="underline" href={guide.source.href} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.name}</a>
-              {' · '}
-              <a className="underline" href={guide.source.licenseUrl} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.license}</a>
-            </p>
+            <details className="space-y-1 text-[0.8em]">
+              <summary className="cursor-pointer">{t('Credits')}</summary>
+              <p>
+                <a className="underline" href={guide.source.href} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.name}</a>
+                {' · '}
+                <a className="underline" href={guide.source.licenseUrl} target="_blank" rel="noreferrer" lang="en" dir="ltr">{guide.source.license}</a>
+              </p>
+            </details>
           )}
           {!!guide.comparisons?.length && (
             <details className="space-y-2">

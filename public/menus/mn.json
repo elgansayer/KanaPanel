@@ -1532,5 +1532,8 @@
  "Beginner": "Эхлэгч",
  "Read for fun": "Зөвхөн зугаатай унш",
  "Build vocabulary": "Хэллэгийн сан",
- "Build a reading habit": "Унших зуршилтай болго"
+ "Build a reading habit": "Унших зуршилтай болго",
+ "Offline dictionaries": "Офлайн толь бичгүүд",
+ "No dictionaries downloaded.": "Татаж авсан толь бичиг байхгүй.",
+ "Credits": "Зохиогчид ба эх сурвалж"
 }

@@ -1520,5 +1520,8 @@
  "Beginner": "ເລີ່ມຕົ້ນ",
  "Read for fun": "ອ່ານ​ເພື່ອ​ຄວາມ​ສຸກ",
  "Build vocabulary": "ສ້າງ​ຄຳສັບ",
- "Build a reading habit": "ສ້າງ​ພຶດຕິກໍາ​ການ​ອ່ານ"
+ "Build a reading habit": "ສ້າງ​ພຶດຕິກໍາ​ການ​ອ່ານ",
+ "Offline dictionaries": "ວັດຈະນານຸກົມອອບລາຍ",
+ "No dictionaries downloaded.": "ຍັງບໍ່ໄດ້ດາວໂຫຼດວັດຈະນານຸກົມໃດໆ.",
+ "Credits": "ແຫຼ່ງຂໍ້ມູນ ແລະ ຜູ້ປະກອບສ່ວນ"
 }

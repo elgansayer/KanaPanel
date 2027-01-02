@@ -420,8 +420,16 @@ async function walk(language) {
 
   await openOptions();
   await look('options');
-  for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'translation']) {
+  await tab.route('**/api/dictionaries', (route) => route.fulfill({ json: [
+    { source: 'ar', target: 'en' },
+    { source: 'ja', target: 'fr' },
+    { source: 'th', target: 'en' },
+  ] }));
+  for (const page of ['text', 'colours', 'panels', 'voice', 'improve', 'dictionaries', 'translation']) {
     await inWindow(`options-${page}`).click();
+    if (page === 'dictionaries') {
+      await inWindow('dictionary-download-choice').locator('option[value="localized/fr/ja"]').waitFor({ state: 'attached' });
+    }
     await look(`options-${page}`);
     if (page === 'text') {
       const textOptions = tab.getByRole('dialog');
@@ -531,12 +539,25 @@ async function changeLetters() {
         assert.equal(await rain.locator('rt').innerText(), 'あめ');
         assert.equal(await rain.locator('rt').evaluate(el => getComputedStyle(el).fontSize), '31px');
         assert.equal(await rain.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
-        const pitch = tab.getByTestId('pronunciation-guide-inline').locator('polyline').first();
+        const inlineGuide = tab.getByTestId('pronunciation-guide-inline');
+        const pitch = inlineGuide.locator('polyline').first();
         assert.equal(await pitch.getAttribute('stroke-width'), '5');
+        assert.equal(await inlineGuide.getByText(/Kanjium/).count(), 0);
         assert.equal(await tab.getByTestId('dialogue-romaji').count(), 0);
         await rain.tap();
         await tab.getByTestId('inspect-kana').waitFor();
-        await tab.getByTestId('pronunciation-guide').getByText('Tokyo pitch accent', { exact: true }).waitFor();
+        const guide = tab.getByTestId('pronunciation-guide');
+        await guide.getByText('Tokyo pitch accent', { exact: true }).waitFor();
+        const summary = guide.locator('summary').filter({ hasText: /^Credits$/ });
+        const credits = summary.locator('..');
+        assert.equal(await credits.getAttribute('open'), null);
+        await summary.press('Enter');
+        const source = credits.getByRole('link', { name: 'Uros O. (Kanjium)' });
+        const license = credits.getByRole('link', { name: 'CC BY-SA 4.0' });
+        await source.waitFor();
+        await license.waitFor();
+        assert.match(await source.getAttribute('href'), /^https:\/\/github\.com\/mifunetoshiro\/kanjium\/tree\//);
+        assert.equal(await license.getAttribute('href'), '/licenses/kanjium-LICENSE.txt');
         assert.equal(await tab.getByTestId('inspect-romaji').count(), 0);
         await tab.keyboard.press('Escape');
       }

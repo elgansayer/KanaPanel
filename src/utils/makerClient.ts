@@ -356,8 +356,12 @@ export async function downloadBrowserTranslation(source: string, target: string,
 }
 
 
+const contextualTranslationUnavailable = () => new MakerError(t('This translator cannot provide study details.'));
+
 async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTranslation> {
   const { source, target } = req;
+  const needsContext = req.kind === 'word' && req.contextual === true;
+  if (needsContext && !hasPhoneAi) throw contextualTranslationUnavailable();
   const text = (req.kind === 'sentence' ? req.sentenceJp : req.written) || req.text;
   const plain = (translated: string): CachedWordTranslation => {
     if (!translated.trim()) throw new MakerError('The offline translator does not know this. Try another translator in the options.');
@@ -365,15 +369,18 @@ async function translateOnDevice(req: TranslationRequest): Promise<CachedWordTra
   };
   if (hasPhoneAi) {
     const { ai, translator } = await PhoneAi.status({ source, target });
-    // The phone's AI knows Japanese and English well. For others it only stands in where the translator cannot help.
-    if (ai === 'ready' && ((source === JAPANESE && target === ENGLISH) || translator === 'none')) {
+    if (needsContext && ai !== 'ready') throw contextualTranslationUnavailable();
+    // Contextual explanations need the phone's AI. The plain translator handles other requests.
+    if (ai === 'ready' && (needsContext || (source === JAPANESE && target === ENGLISH) || translator === 'none')) {
       const { instruction, input } = buildTranslationPrompt(req);
       try {
         const reply = await PhoneAi.ask({ prompt: `${instruction} ${jsonInstruction(source)}\n\n${input}` });
         return parseTranslationReply(reply.text, req.kind);
       } catch (err) {
         // The phone limits how often apps use its AI. The offline translator is also on the phone.
-        if (translator !== 'ready') throw new MakerError("Your phone's AI could not translate this now. Try again in a minute.", { cause: err });
+        if (needsContext || translator !== 'ready') {
+          throw new MakerError("Your phone's AI could not translate this now. Try again in a minute.", { cause: err });
+        }
       }
     }
     if (translator === 'none') throw cannotTranslateHere(req);

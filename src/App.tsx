@@ -723,7 +723,9 @@ function inspectionTranslationRequest(target: InspectionTarget, again = false): 
     written: target.studyText,
     contextual: again && Boolean(target.dictionary),
     sentenceKana: target.contextSentenceKana,
-    sentenceJp: target.kind === 'word' ? target.contextSentenceJp : target.originalJp,
+    sentenceJp: target.kind === 'word'
+      ? target.contextSentenceJp?.trim() || (target.lang !== JAPANESE ? target.contextSentenceKana : undefined)
+      : target.originalJp,
     sentenceTranslation: target.contextSentenceTranslation,
   };
 }
@@ -4724,8 +4726,9 @@ export default function App() {
   const handleGoogleSignIn = useCallback(async () => {
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      const signedIn = await signInWithGoogle();
       setActionNotice(null);
+      return signedIn;
     } catch (err) {
       const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
       const friendlyMessage = formatGoogleSignInError(err, ua);
@@ -4734,6 +4737,7 @@ export default function App() {
         message: friendlyMessage,
         requiresAuth: true,
       });
+      return null;
     }
   }, []);
 
@@ -5008,7 +5012,10 @@ export default function App() {
       if (auth.currentUser?.uid !== uid || wordTranslateReqRef.current !== reqId) return;
       setInspectionTarget((prev) =>
         prev && prev.kind === target.kind && prev.kana === target.kana && prev.lang === target.lang
-          ? { ...prev, translating: false, translationError: undefined, translationRequiresAuth: false, ...change }
+          ? {
+              ...prev, translating: false, translationError: undefined,
+              translationRequiresAuth: false, retryContextAfterSignIn: false, ...change,
+            }
           : prev
       );
     };
@@ -5038,6 +5045,7 @@ export default function App() {
       show({
         translationError: err instanceof MakerError ? err.message : t('Translation unavailable right now.'),
         translationRequiresAuth: err instanceof SignInNeeded,
+        retryContextAfterSignIn: err instanceof SignInNeeded && request.contextual === true,
       });
     }
   }, []);
@@ -5060,7 +5068,6 @@ export default function App() {
     if (!chapterData) return false;
     if (!needsTranslation(line, settings.readerLanguage)) return true;
     const uid = auth.currentUser?.uid;
-    if (!STORE_BUILD && makers.translation === 'kanapanel' && !(user && profileReady)) throw new SignInNeeded('Sign in with Google to translate.');
     const result = await translateText({
       kind: 'sentence',
       text: line.original_jp || line.spaced_kana,
@@ -5169,51 +5176,50 @@ export default function App() {
   }, [translatingOpenChapter, nearingNextChapter, nextChapter, isOnline, user, profileReady,
     makers.translation, chapterDataSlug, settings.readerLanguage, activeProfileId, customChapters, fetchChapterAndCache]);
 
-  // Automatically clear sign-in notices and retry/reveal pending translations once the user signs in
-  useEffect(() => {
-    if (!user) return;
-    setActionNotice(null);
-    if (inspectionTarget?.translationRequiresAuth) {
-      if (inspectionTarget.kind === 'word') {
-        const { kana, lang, translationLang } = inspectionTarget;
-        const cached = cachedInspectionTranslation(inspectionTarget);
-        const dictHit = lang === JAPANESE && translationLang === ENGLISH ? lookupWordGloss(kana) : { gloss: '', kanji: '' };
-        const resolved = cached?.translation || dictHit.gloss || '';
-        if (resolved) {
-          setInspectionTarget((prev) =>
-            prev && prev.kind === 'word' && prev.kana === inspectionTarget.kana
-              ? {
-                  ...prev,
-                  translation: resolved,
-                  originalJp: cached?.kanji || dictHit.kanji || prev.originalJp,
-                  romaji: cached?.reading || prev.romaji,
-                  googleTranslate: cached?.googleTranslate,
-                  dictionary: cached?.dictionary,
-                  translating: false,
-                  translationError: undefined,
-                  translationRequiresAuth: false,
-                }
-              : prev
-          );
-        } else {
-          void fetchTranslation(inspectionTarget);
-        }
-      } else if (!inspectionTarget.contextSentenceTranslation) {
-        void fetchTranslation(inspectionTarget);
-      } else {
-        setInspectionTarget((prev) =>
-          prev && prev.kind === 'sentence' && prev.kana === inspectionTarget.kana
-            ? {
-                ...prev,
-                translation: prev.contextSentenceTranslation || prev.translation,
-                translationError: undefined,
-                translationRequiresAuth: false,
-              }
-            : prev
-        );
-      }
+  // A rejected request can resume once after a successful sign-in from this inspection.
+  const handleInspectionSignIn = useCallback(async () => {
+    const target = inspectionTarget;
+    const requestId = wordTranslateReqRef.current;
+    const previousUid = auth.currentUser?.uid;
+    const signedIn = await handleGoogleSignIn();
+    if (!target?.translationRequiresAuth || !signedIn || auth.currentUser?.uid !== signedIn.uid ||
+        (previousUid && previousUid !== signedIn.uid) || wordTranslateReqRef.current !== requestId) return;
+
+    if (target.retryContextAfterSignIn) {
+      void fetchTranslation(target, true);
+      return;
     }
-  }, [user, inspectionTarget, fetchTranslation]);
+    if (target.kind === 'word') {
+      const cached = cachedInspectionTranslation(target);
+      const dictHit = target.lang === JAPANESE && target.translationLang === ENGLISH
+        ? lookupWordGloss(target.kana)
+        : { gloss: '', kanji: '' };
+      const resolved = cached?.translation || dictHit.gloss;
+      if (resolved) {
+        setInspectionTarget((prev) => prev === target ? {
+          ...prev,
+          translation: resolved,
+          originalJp: cached?.kanji || dictHit.kanji || prev.originalJp,
+          romaji: cached?.reading || prev.romaji,
+          googleTranslate: cached?.googleTranslate,
+          dictionary: cached?.dictionary,
+          translating: false,
+          translationError: undefined,
+          translationRequiresAuth: false,
+        } : prev);
+        return;
+      }
+    } else if (target.contextSentenceTranslation) {
+      setInspectionTarget((prev) => prev === target ? {
+        ...prev,
+        translation: target.contextSentenceTranslation || prev.translation,
+        translationError: undefined,
+        translationRequiresAuth: false,
+      } : prev);
+      return;
+    }
+    void fetchTranslation(target);
+  }, [inspectionTarget, handleGoogleSignIn, fetchTranslation]);
 
   // On-demand single-doc saved check when inspecting a word/sentence (avoids loading all Island docs)
   const checkIslandSavedOnDemand = useCallback(
@@ -5296,6 +5302,7 @@ export default function App() {
 
   const handleInspectSentence = useCallback(
     (dialogue: DialogueEntry) => {
+      ++wordTranslateReqRef.current;
       const lang = lineLanguage(dialogue);
       const translationLang = settings.readerLanguage;
       const translation = lineTranslation(dialogue, translationLang);
@@ -5435,6 +5442,7 @@ export default function App() {
         setLightboxState((open) => open?.panel.panel_id === panelId ? { ...open, panel: next.panels[panelIndex] } : open);
         void saveEditedChapter(next, !activeSeries?.is_gallery);
       }
+      ++wordTranslateReqRef.current;
       setInspectionTarget(null);
     },
     [activeProfileId, activeSeries, chapterDataSlug, inspectedDialogue, saveEditedChapter, wordBoundaryLocation]
@@ -5714,6 +5722,8 @@ export default function App() {
     ...allSeries.flatMap(comic => comic.language && comic.language !== UNKNOWN_LANGUAGE ? [comic.language] : []),
   ])], [allSeries]);
   const appOptions = {
+    signedIn: Boolean(user),
+    online: isOnline,
     appearance,
     onAppearanceChange: updateAppearance,
     studyLanguage,
@@ -6776,13 +6786,14 @@ export default function App() {
         ) : null}
         onSpeakText={handleSpeak}
         onRetryTranslation={(t) => void fetchTranslation(t, true)}
-        onSignIn={() => void handleGoogleSignIn()}
+        onSignIn={() => void handleInspectionSignIn()}
         onOpenOptions={() => setOptionsOpen('text')}
         onChangeTranslationScale={(nextScale) =>
           setSettings((prev) => ({ ...prev, translationScale: nextScale }))
         }
         onToggleSave={handleToggleSaveInspection}
         onClose={() => {
+          ++wordTranslateReqRef.current;
           setInspectionTarget(null);
           setActionNotice(null);
         }}

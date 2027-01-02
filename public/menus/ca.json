@@ -1536,5 +1536,8 @@
  "Beginner": "Principiant",
  "Read for fun": "Llegeix per diversió",
  "Build vocabulary": "Construeix vocabulari",
- "Build a reading habit": "Construïu un hàbit de lectura"
+ "Build a reading habit": "Construïu un hàbit de lectura",
+ "Offline dictionaries": "Diccionaris sense connexió",
+ "No dictionaries downloaded.": "No hi ha cap diccionari baixat.",
+ "Credits": "Crèdits"
 }

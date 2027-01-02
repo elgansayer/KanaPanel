@@ -1532,5 +1532,8 @@
  "Beginner": "Fillues",
  "Read for fun": "Lexo për argëtim",
  "Build vocabulary": "Ndërto fjalorin",
- "Build a reading habit": "Ndërto një zakon leximi"
+ "Build a reading habit": "Ndërto një zakon leximi",
+ "Offline dictionaries": "Fjalorë pa internet",
+ "No dictionaries downloaded.": "Nuk është shkarkuar asnjë fjalor.",
+ "Credits": "Autorët dhe burimet"
 }

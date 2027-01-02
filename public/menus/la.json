@@ -1532,5 +1532,8 @@
  "Beginner": "Principium",
  "Read for fun": "Despectus in Funiculum",
  "Build vocabulary": "Vocabulum",
- "Build a reading habit": "Descriptio habitus lecturis"
+ "Build a reading habit": "Descriptio habitus lecturis",
+ "Offline dictionaries": "Dictionaria sine conexu",
+ "No dictionaries downloaded.": "Nullum dictionarium receptum est.",
+ "Credits": "Auctores et fontes"
 }

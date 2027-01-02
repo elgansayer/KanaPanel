@@ -1532,5 +1532,8 @@
  "Beginner": "Algaja",
  "Read for fun": "Loe lõbu pärast",
  "Build vocabulary": "Ehita sõnavara",
- "Build a reading habit": "Lugemisharjumuse loomine"
+ "Build a reading habit": "Lugemisharjumuse loomine",
+ "Offline dictionaries": "Võrguühenduseta sõnastikud",
+ "No dictionaries downloaded.": "Ühtegi sõnastikku pole alla laaditud.",
+ "Credits": "Autorid ja allikad"
 }

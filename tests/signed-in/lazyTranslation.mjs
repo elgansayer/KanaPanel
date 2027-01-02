@@ -73,6 +73,8 @@ try {
   const requests = [];
   const targets = [];
   let failFirstFrench = true;
+  let failEditedFrench = true;
+  const serviceError = 'The translation service is not available.';
   const pendingFrench = Promise.withResolvers();
   await tab.route('**/api/translate/lines', async (route) => {
     const { lines, target } = route.request().postDataJSON();
@@ -81,6 +83,11 @@ try {
     if (target === 'fr' && lines.includes('2話の1番。') && failFirstFrench) {
       failFirstFrench = false;
       await route.fulfill({ status: 503 });
+      return;
+    }
+    if (target === 'fr' && lines.includes('直した文。') && failEditedFrench) {
+      failEditedFrench = false;
+      await route.fulfill({ status: 503, json: { error: serviceError } });
       return;
     }
     if (target === 'fr' && lines.includes('2話の2番。')) await pendingFrench.promise;
@@ -188,13 +195,17 @@ try {
     assert.equal(await labTranslation.getAttribute('aria-expanded'), 'false', 'an old reply cannot reveal an edited line');
     assert.equal(await tab.getByTestId('panel-lab-dialogue-translation').count(), 0);
     await labTranslation.click();
+    const failure = tab.getByRole('alert').filter({ hasText: serviceError });
+    await failure.waitFor();
+    await labTranslation.click();
     await tab.getByTestId('panel-lab-dialogue-translation').waitFor();
-    assert.deepEqual(requests.at(-1), ['直した文。']);
+    await failure.waitFor({ state: 'detached' });
+    assert.deepEqual(requests.slice(-2), [['直した文。'], ['直した文。']]);
   } finally {
     pendingFrench.resolve();
   }
-  assert.deepEqual(targets, ['en', 'en', 'fr', 'fr', 'fr', 'fr']);
-  console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation, translation fallback and stale-reply protection');
+  assert.deepEqual(targets, ['en', 'en', 'fr', 'fr', 'fr', 'fr', 'fr']);
+  console.log('ok - Scroll and Panel Lab share per-sentence reveals, with keyboard activation, translation fallback, stale-reply protection and service error recovery');
 
   const downloadContext = await browser.newContext({ locale: 'en-GB', serviceWorkers: 'block' });
   const downloadTab = await downloadContext.newPage();

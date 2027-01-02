@@ -1532,5 +1532,8 @@
  "Beginner": "Aloittelija",
  "Read for fun": "Lue huvin vuoksi",
  "Build vocabulary": "Rakenna sanastoa",
- "Build a reading habit": "Luo lukemistapa"
+ "Build a reading habit": "Luo lukemistapa",
+ "Offline dictionaries": "Offline-sanakirjat",
+ "No dictionaries downloaded.": "Sanakirjoja ei ole ladattu.",
+ "Credits": "Tekijät ja lähteet"
 }

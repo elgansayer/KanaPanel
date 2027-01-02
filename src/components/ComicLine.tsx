@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bookmark, EyeOff, Loader2 } from 'lucide-react';
 import type { DialogueEntry, ReaderSettings } from '../types/reader';
 import { alternateLineText, belowKana, lineLanguage, lineWordBoundaryParts, needsTranslation, selectableLine, shownLine, shownTranslation, type LineWord } from '../utils/comicLine';
+import { MakerError } from '../utils/makerClient';
 import { hasPronunciationGuide } from '../utils/pronunciation';
 import { JAPANESE, isReadersLanguage, readingDirection } from '../utils/languages';
 import { t } from '../i18n/messages';
@@ -218,7 +219,7 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
 }) {
   const { revealedKeys, setRevealed } = useReaderTranslationVisibility();
   const [translating, setTranslating] = useState(false);
-  const [translationError, setTranslationError] = useState(false);
+  const [translationError, setTranslationError] = useState('');
   const canToggle = settings.hideTranslationUntilTapped;
   const visible = !canToggle || revealedKeys.has(lineKey);
   const available = shownTranslation(line, settings.readerLanguage);
@@ -231,14 +232,14 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
       setRevealed(lineKey, false);
       return;
     }
-    setTranslationError(false);
+    setTranslationError('');
     if (needsTranslation(line, settings.readerLanguage)) {
       setTranslating(true);
       try {
         if (!(await onRevealTranslation(line))) return;
-      } catch {
+      } catch (error) {
         if (!available) {
-          setTranslationError(true);
+          setTranslationError(error instanceof MakerError ? error.message : 'Translation unavailable right now.');
           return;
         }
       } finally {
@@ -277,7 +278,7 @@ function ReaderLineTranslation({ line, settings, testId, lineKey, onRevealTransl
       {attributed && <GoogleTranslationAttribution />}
       {canToggle && translationError && (
         <span role="alert" className="block text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-          {t('Translation unavailable right now.')}
+          {t(translationError)}
         </span>
       )}
     </>

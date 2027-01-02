@@ -1532,5 +1532,8 @@
  "Beginner": "Hasiberria",
  "Read for fun": "Irakurri dibertitzeko",
  "Build vocabulary": "Hiztegia eraikitzen",
- "Build a reading habit": "Irakurketa-ohitura bat eraiki"
+ "Build a reading habit": "Irakurketa-ohitura bat eraiki",
+ "Offline dictionaries": "Lineaz kanpoko hiztegiak",
+ "No dictionaries downloaded.": "Ez da hiztegirik deskargatu.",
+ "Credits": "Kredituak"
 }

@@ -35,8 +35,9 @@ All rows are collected, not shared, not ephemeral and optional.
 
 When you sign in, the reader requests the latest KanaPanel comics and their descriptions in your menu language from our server. It downloads covers and comic files as you browse and read. This uses the existing account session.
 
-An optional offline dictionary download requests a language pack from KanaPanel using the existing
-account session. It sends no comic text, and offline dictionary lookups stay on the device. An online
+Opening Offline dictionaries in Options requests the available language packs from KanaPanel. Listing
+and downloading dictionaries use the existing account session and send no comic text. Offline
+dictionary lookups stay on the device, and readers can remove downloaded packs in Options. An online
 word lookup with KanaPanel can use a server dictionary before sending the text to Gemini. Readers can
 also save and remove device copies of chapter images and study text using the existing comic file
 addresses. These options add no new data type.
