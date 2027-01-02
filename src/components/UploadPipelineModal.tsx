@@ -514,6 +514,10 @@ export function UploadPipelineModal({
           form.append('chapterNumber', String(chapterNumber));
           if (volume) form.append('volume', String(volume));
           form.append('chapterTitle', `Chapter ${chapterNumber}`);
+          // Uploaded PDFs and page images read locally on the server first; Gemini handles only missing or unclear pages.
+          form.append('localFirst', '1');
+          form.append('sourceLanguage', cleanLanguage(details.metadata.language) ?? cleanLanguage(readerLanguage) ?? '');
+          form.append('direction', details.metadata.direction ?? '');
           for (const file of conversionFiles(item)) form.append('files', file, file.name);
         } else if (ocr) {
           const pages = importPageFiles(item);

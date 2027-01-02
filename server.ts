@@ -43,7 +43,7 @@ import {
   sortPanelBoxes,
 } from './src/utils/panelSplitter.ts';
 import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './src/types/reader.ts';
-import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
+import { ServerLocalOcr, localLinesToDialogues, localPageReading, localReadingNeedsAi, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
 import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
 import { CHAPTER_ID_RE } from './src/utils/reprocessLocal.ts';
 import { applyLocalReprocess } from './src/server/reprocessLocalStore.ts';
@@ -1686,7 +1686,7 @@ async function writeCloudComic(
   seriesUploadUrl: string,
   pageRecords: CloudUploadPage[],
   ocrByPage: Map<number, PageReading>,
-  destinations?: { chapterDir: string; manifestPath: string },
+  destinations?: { chapterDir: string; manifestPath: string; localPages?: Set<number>; aiUsed?: boolean },
 ) {
   const { seriesSlug, englishTitle, japaneseTitle, titleKana, originalAuthor, sourcePublisher, cleanStartUrl, chapterNumber, chapterTitle, volume } = comic;
   const chapterId = uploadChapterId(chapterNumber, volume);
@@ -1704,6 +1704,7 @@ async function writeCloudComic(
       chapterTitle,
       aiResult: ocrByPage.get(p.pageNumber),
       direction,
+      localOcr: Boolean(destinations?.localPages?.has(p.pageNumber)),
       textPending: !ocrByPage.has(p.pageNumber),
       fallbackImageUrl: p.imageUrl,
       destDir: chapterDir,
@@ -1724,7 +1725,8 @@ async function writeCloudComic(
     title_kana: chapterTitle,
     source_uri: cleanStartUrl,
     masked_bubbles: false,
-    cloud_converted: true,
+    local_ocr: Boolean(destinations?.localPages?.size),
+    cloud_converted: destinations?.aiUsed ?? true,
     panel_split_mode: anyAiSplit ? 'ai' : 'gutter',
     updated_at: Date.now(),
     panels,
@@ -4339,6 +4341,13 @@ async function startServer() {
           ? body.chapterTitle.trim().slice(0, 200)
           : `Chapter ${chapterNumber}`;
       const volume = validVolume(body.volume);
+      const sourceLanguage = cleanLanguage(typeof body.sourceLanguage === 'string' ? body.sourceLanguage : '')
+        ?? cleanLanguage(run.language) ?? ENGLISH;
+      const localFirst = body.localFirst === '1' || body.localFirst === 'true';
+      const requestedDirection = typeof body.direction === 'string' ? body.direction : '';
+      const localDirection: ServerOcrDirection = requestedDirection === 'vertical' ? 'vertical'
+        : requestedDirection === 'rtl' || (requestedDirection !== 'ltr' && textDirection(sourceLanguage) === 'rtl')
+          ? 'rtl' : 'horizontal';
 
       if (!englishTitle) {
         res.status(400).json({ error: 'Please enter a title.' });
@@ -4606,10 +4615,44 @@ async function startServer() {
 
         await uploadStore.noteUploader(verifiedUser.uid, verifiedUser.email);
 
-        const { results: ocrByPage, lastError } = await ocrMangaPages(
-          pageRecords.map((p) => ({ key: p.pageNumber, buffer: () => fs.promises.readFile(p.file) })),
-          { ...run, cost: comicCost }
-        );
+        const localPages = new Set<number>();
+        const ocrByPage = new Map<number, PageReading>();
+        if (localFirst) {
+          let localWorker: ServerLocalOcr | null = null;
+          try {
+            localWorker = new ServerLocalOcr(sourceLanguage);
+            const localMap = await localWorker.recognize(
+              await Promise.all(pageRecords.map(async (page) => ({
+                key: page.pageNumber,
+                buffer: await fs.promises.readFile(page.file),
+              })))
+            );
+            for (const page of pageRecords) {
+              const lines = localMap.get(page.pageNumber);
+              if (!localReadingNeedsAi(lines)) {
+                ocrByPage.set(page.pageNumber, localPageReading(lines!, sourceLanguage, localDirection));
+                localPages.add(page.pageNumber);
+              }
+            }
+          } catch (localError) {
+            console.warn('Server local OCR was unavailable; reading uploaded pages with AI.', localError instanceof Error ? localError.message : 'unknown error');
+          } finally {
+            await localWorker?.close();
+          }
+        }
+        const aiPages = pageRecords.filter((page) => !ocrByPage.has(page.pageNumber));
+        let aiUsed = false;
+        let lastError: string | null = null;
+        if (aiPages.length > 0) {
+          const aiResult = await ocrMangaPages(
+            aiPages.map((p) => ({ key: p.pageNumber, buffer: () => fs.promises.readFile(p.file) })),
+            { ...run, cost: comicCost }
+          );
+          for (const [pageNumber, reading] of aiResult.results) ocrByPage.set(pageNumber, reading);
+          aiUsed = aiResult.modelCalls > 0;
+          lastError = aiResult.lastError;
+        }
+        if (localFirst && !aiUsed) refundReservedCreditOnce();
         if (pageRecords.length > 0 && ocrByPage.size === 0) {
           refundReservedCreditOnce();
           res.status(502).json({
@@ -4622,6 +4665,8 @@ async function startServer() {
         const result = await writeCloudComic(comic, seriesUploadDir, seriesUploadUrl, pageRecords, ocrByPage, {
           chapterDir: pendingChapter,
           manifestPath: path.join(stage, 'manifest.json'),
+          localPages,
+          aiUsed: localFirst ? aiUsed : true,
         });
         const manifestPath = path.join(seriesUploadDir, 'manifest.json');
         const pendingManifest = path.join(stage, 'manifest.json');
@@ -4654,7 +4699,7 @@ async function startServer() {
           receiptSaved = true;
           delete res.locals.newUploadDirectory;
         }
-        if (reservation?.ok) {
+        if (reservation?.ok && !creditRefunded) {
           if (hold) cloudCreditLedger.settleBackground(accountId, hold.creditId, failedPages);
           else cloudCreditLedger.settlePages(accountId, reservation.source, [], failedPages);
         }
@@ -5388,8 +5433,7 @@ async function startServer() {
           const needsAiFor = (itemKey: string) => {
             if (mode === 'ai') return aiAvailable;
             if (mode !== 'smart' || !allowAiHelp || !aiAvailable) return false;
-            const lines = localMap.get(itemKey);
-            return !lines || lines.length === 0 || lines.some((line) => line.confidence < 65);
+            return localReadingNeedsAi(localMap.get(itemKey));
           };
           let aiResults = new Map<string, PageReading>();
           if (wholePages.size > 0) {
