@@ -468,9 +468,12 @@ async function walk(language) {
   await look('account-menu');
   await tab.getByTestId('open-account').click();
   const accountLegal = tab.getByTestId('account-legal-modal');
-  await accountLegal.getByTestId('account-legal-tab-acknowledgements').click();
+  await accountLegal.getByRole('tab', { name: messages.Acknowledgements, exact: true }).click();
   const acknowledgements = accountLegal.getByTestId('pronunciation-acknowledgements');
-  await acknowledgements.getByRole('heading', { name: messages['Pronunciation acknowledgements'], exact: true }).waitFor();
+  await acknowledgements.getByRole('heading', { name: 'Pronunciation acknowledgements', exact: true }).waitFor();
+  assert.deepEqual(await acknowledgements.evaluate((section) => [
+    section.closest('[lang]')?.lang, section.closest('[dir]')?.dir,
+  ]), ['en', 'ltr']);
   for (const [name, project, licenseLabel, file] of [
     ['Uros O. (Kanjium)', 'mifunetoshiro/kanjium', 'CC BY-SA 4.0', 'kanjium-LICENSE.txt'],
     ['Carnegie Mellon University (CMUdict)', 'cmusphinx/cmudict', 'CMUdict license', 'cmudict-LICENSE.txt'],
