@@ -775,7 +775,9 @@ try {
   assert.equal((await askStudy({ kind: 'word', text: 'x'.repeat(81), source: 'fr', target: 'en' })).status(), 400);
   assert.equal(studyAsked.length, 2, 'overlong text is rejected before it goes to the language service');
   step('word study shows examples and grammar, and both voices can play a word or sentence at two speeds');
-  assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'reading fills the screen');
+  assert.equal(await lab(phone).getAttribute('data-full-screen'), 'false', 'tapping a bubble does not force full screen');
+  await phone.getByTestId('panel-lab-fullscreen-btn').click();
+  assert.equal(await lab(phone).getAttribute('data-full-screen'), 'true', 'full screen button fills the screen');
   const displayOptions = phone.getByTestId('options-window');
   const wordBoundaries = displayOptions.getByRole('group', { name: 'Word boundaries' });
   const closeDisplay = () => displayOptions.getByRole('button', { name: 'Close', exact: true }).click();
@@ -1004,11 +1006,16 @@ try {
   await counter(desktop, '5 / 8');
   await pressStart(desktop);
   await shot(desktop, 'second-device');
+  const desktopStage = await box(desktop, 'panel-lab-swipe-stage');
+  const desktopStudy = await box(desktop, 'panel-lab-study-pane');
+  assert.ok(desktopStudy.x >= desktopStage.x + desktopStage.width - 1, 'desktop shows Study pane beside the artwork');
+  await desktop.getByRole('button', { name: 'Options', exact: true }).click();
   await desktop.getByTestId('options-panels').click();
   for (const id of ['panel-zoom-to-bubble', 'panel-keep-controls']) {
     assert.equal(await desktop.getByTestId(id).getAttribute('aria-checked'), 'true', id);
   }
   await desktop.getByTestId('options-back').click();
+  await desktop.keyboard.press('Escape');
   await desktop.getByTestId('panel-lab-menu-btn').click();
   await shot(desktop, 'second-device-menu');
   await desktop.keyboard.press('Escape');

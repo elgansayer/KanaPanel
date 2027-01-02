@@ -710,6 +710,17 @@ function trackTabBarHeight(bar: HTMLElement | null) {
   return () => observer.disconnect();
 }
 
+/** Publishes the sticky header's real height so viewport-locked views never overflow or clip. */
+function trackHeaderHeight(header: HTMLElement | null) {
+  if (!header) return;
+  const publish = () =>
+    document.documentElement.style.setProperty('--header-height', `${header.offsetHeight}px`);
+  const observer = new ResizeObserver(publish);
+  observer.observe(header, { box: 'border-box' });
+  publish();
+  return () => observer.disconnect();
+}
+
 const NO_CHAPTERS: Record<string, ChapterData> = {};
 
 const OFFLINE_NOTICE = msg('Offline. Saved comics still work.');
@@ -2175,22 +2186,30 @@ export default function App() {
       }
     : undefined;
 
+  /** Panel Lab uses a dedicated Study pane in landscape, so hide the Options sidebar while it is active. */
+  const inPanelLab =
+    activeView === 'reader' &&
+    comicViewMode === 'panel-lab' &&
+    !loading &&
+    !error &&
+    Boolean(chapterData) &&
+    !chapterData?.requires_purchase;
   /** Wide screens show the display settings beside the comic, so the button for them would be a second copy. */
   const displaySettingsOnPage = activeView === 'reader' && Boolean(activeSeries || chapterData);
-  const readerGrid = [
+  const showReaderSidebar = displaySettingsOnPage && !inPanelLab;
+  const readerGrid = !inPanelLab ? [
     appearance.tabletSplit && 'md:max-lg:grid md:max-lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] md:max-lg:gap-4',
     appearance.desktopSidebar && 'lg:grid lg:grid-cols-[minmax(0,1fr)_min(var(--app-sidebar-width),42%)] lg:gap-8',
-  ].filter(Boolean).join(' ');
-  const sidebarVisibility = [
+  ].filter(Boolean).join(' ') : '';
+  const sidebarVisibility = !inPanelLab ? [
     appearance.tabletSplit && 'md:max-lg:block', appearance.desktopSidebar && 'lg:block',
-  ].filter(Boolean).join(' ');
-  const hideDrawerButton = displaySettingsOnPage ? [
+  ].filter(Boolean).join(' ') : '';
+  const hideDrawerButton = showReaderSidebar ? [
     appearance.tabletSplit && 'md:max-lg:hidden', appearance.desktopSidebar && 'lg:hidden',
   ].filter(Boolean).join(' ') : '';
 
   /** Nothing else can be seen or used while Panel Lab covers the screen. */
-  const labCoversScreen =
-    labFullScreen && activeView === 'reader' && comicViewMode === 'panel-lab' && !loading && !error && chapterData !== null;
+  const labCoversScreen = labFullScreen && inPanelLab;
 
   useEffect(() => (labCoversScreen ? holdBack() : undefined), [labCoversScreen]);
 
@@ -5749,6 +5768,7 @@ export default function App() {
     >
       {/* Top bar. The pages stay in the middle whatever stands at the right. On a phone they are at the bottom. */}
       <header
+        ref={trackHeaderHeight}
         inert={labCoversScreen}
         className={`sticky top-0 z-30 min-h-[var(--ui-nav-height)] border-b px-3 sm:px-6 items-center justify-between gap-x-3 max-w-full ${inlineNavigation ? 'grid grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)]' : 'flex'}`}
         style={{
@@ -5926,7 +5946,7 @@ export default function App() {
       )}
 
       {/* Main Content (with bottom safe padding for fixed mobile tab bar) */}
-      <main className="flex-1 w-full max-w-full min-w-0 pb-[max(5rem,var(--tab-bar-height,0px))] sm:pb-0">
+      <main className={`flex-1 w-full max-w-full min-w-0 ${inPanelLab && !labCoversScreen ? 'pb-0 flex flex-col min-h-0' : 'pb-[max(5rem,var(--tab-bar-height,0px))] sm:pb-0'}`}>
         {showSetup && authReady && (STORE_BUILD || (user && profileReady)) && activeView === 'reader' && !chapterData && (
           <div className="px-3 pt-4">
             <SetupWizard
@@ -6126,13 +6146,18 @@ export default function App() {
             }}
           />
         ) : (
-          <div className={`w-full mx-auto md:px-4 md:py-4 lg:px-6 lg:py-8 lg:max-w-[var(--app-reader-width)] items-start ${readerGrid}`}>
+          <>
+          <div className={
+            inPanelLab
+              ? `w-full mx-auto max-w-[96rem] flex flex-col min-h-0 ${labCoversScreen ? '' : 'h-[calc(100dvh-var(--header-height,var(--ui-nav-height,56px))-var(--tab-bar-height,0px))] overflow-hidden'}`
+              : `w-full mx-auto md:px-4 md:py-4 lg:px-6 lg:py-8 lg:max-w-[var(--app-reader-width)] items-start ${readerGrid}`
+          }>
             {/* Primary Vertical Graphic-Novel Stream */}
-            <div className="w-full min-w-0">
+            <div className={inPanelLab ? 'w-full min-w-0 flex-1 min-h-0 flex flex-col' : 'w-full min-w-0'}>
               {/* Chapter Title & Quick Controls Bar */}
               <div
                 inert={labCoversScreen}
-                className="px-3 sm:px-6 py-2 sm:py-4 border-b space-y-3"
+                className={`border-b ${inPanelLab ? 'shrink-0 px-3 sm:px-6 py-1.5 sm:py-2 space-y-2' : 'px-3 sm:px-6 py-2 sm:py-4 space-y-3'}`}
                 style={{ borderColor: 'var(--reader-border)' }}
               >
                 <ChapterBar
@@ -6340,6 +6365,7 @@ export default function App() {
                   </p>
                 </div>
               ) : chapterData && comicViewMode === 'panel-lab' ? (
+                <div className="flex-1 min-h-0 flex flex-col">
                 <Suspense
                   fallback={
                     <div
@@ -6414,12 +6440,8 @@ export default function App() {
                       }
                     }}
                   />
-                  {offlineControls && (
-                    <div inert={labCoversScreen} className="mx-4 space-y-3 py-3 sm:mx-6">
-                      {offlineControls}
-                    </div>
-                  )}
                 </Suspense>
+                </div>
               ) : chapterData && comicViewMode === 'whole-page' && wholePageStart?.available ? (
                 <Suspense
                   fallback={
@@ -6641,6 +6663,12 @@ export default function App() {
               />
             </aside>}
           </div>
+          {inPanelLab && offlineControls && !labCoversScreen && (
+            <div className="mx-auto w-full max-w-[96rem] px-3 sm:px-6 py-3 pb-[max(1rem,var(--tab-bar-height,0px))] sm:pb-3">
+              {offlineControls}
+            </div>
+          )}
+          </>
         )}
       </main>
 
