@@ -57,6 +57,7 @@ interface MangaGalleryViewProps {
   onAutoScrapeSeries: (series: SeriesEntry) => Promise<void> | void;
   onReprocessSeries?: (series: SeriesEntry) => Promise<void> | void;
   reprocessingSeriesSlug?: string | null;
+  reprocessingProgress?: { done: number; total: number } | null;
   onOpenUploadModal: () => void;
   onRetag?: () => Promise<void>;
   onReportCommunitySeries: (series: SeriesEntry) => void;
@@ -114,6 +115,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   onAutoScrapeSeries,
   onReprocessSeries,
   reprocessingSeriesSlug,
+  reprocessingProgress,
   onOpenUploadModal,
   onRetag,
   onReportCommunitySeries,
@@ -184,7 +186,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const status = (s: SeriesEntry): string => {
-    if (reprocessingSeriesSlug === s.series_slug) return t('Reprocessing...');
+    if (reprocessingSeriesSlug === s.series_slug) {
+      return reprocessingProgress && reprocessingProgress.total > 0
+        ? `${t('Reprocessing...')} ${Math.floor(100 * reprocessingProgress.done / reprocessingProgress.total)}%`
+        : t('Reprocessing...');
+    }
     const job = scrapeJobs[s.series_slug];
     if (job?.status === 'running') return t('Looking for chapters. Found: {count}', { count: job.discoveredCount });
     if (job?.status === 'error') return t('Could not look for chapters: {error}', { error: t(job.error ?? '') });

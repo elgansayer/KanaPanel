@@ -945,6 +945,7 @@ export default function App() {
   });
   const [chapterConverting, setChapterConverting] = useState(false);
   const [reprocessingSeriesSlug, setReprocessingSeriesSlug] = useState<string | null>(null);
+  const [reprocessingProgress, setReprocessingProgress] = useState<{ done: number; total: number } | null>(null);
   const [reprocessUploaded, setReprocessUploaded] = useState<SeriesEntry | null>(null);
   const [reprocessUploadedOptions, setReprocessUploadedOptions] = useState<LocalOcrOptions>(defaultLocalOcrOptions);
   const [reprocessUploadedBusy, setReprocessUploadedBusy] = useState(false);
@@ -3924,6 +3925,7 @@ export default function App() {
       setReprocessUploadedStatus(t('Preparing pages...'));
       setReprocessUploadedProgress(NO_PROGRESS);
       setReprocessingSeriesSlug(slug);
+      setReprocessingProgress({ done: 0, total: 0 });
       try {
         const manifestRes = await fetchComicFile(resolveApiUrl(series.manifest_url), series.manifest_url, 'no-cache');
         if (!manifestRes.ok) throw new Error(t('The comic could not be converted.'));
@@ -4036,6 +4038,7 @@ export default function App() {
       } finally {
         setReprocessUploadedBusy(false);
         setReprocessingSeriesSlug(null);
+        setReprocessingProgress(null);
       }
     },
     [reprocessUploaded, reprocessUploadedOptions, refreshReprocessedUploadedSeries, settings.readerLanguage, user]
@@ -4045,6 +4048,7 @@ export default function App() {
     async (series: SeriesEntry) => {
       const slug = series.series_slug;
       const timerKey = `upload-reprocess:${slug}`;
+      setReprocessingProgress({ done: 0, total: 0 });
       const authHeaders = await getFirebaseAuthHeaders();
       const res = await fetch(resolveApiUrl('/api/series/reprocess-upload'), {
         method: 'POST',
@@ -4066,6 +4070,7 @@ export default function App() {
           setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
         }
         setReprocessingSeriesSlug(null);
+        setReprocessingProgress(null);
         return;
       }
       if (pollTimersRef.current[timerKey]) window.clearInterval(pollTimersRef.current[timerKey]);
@@ -4081,11 +4086,22 @@ export default function App() {
           const status = (await statusRes.json()) as {
             status: 'idle' | 'running' | 'completed' | 'error';
             error?: string;
+            completedChapters?: number;
+            totalChapters?: number;
           };
-          if (status.status === 'running' || status.status === 'idle') return;
+          if (status.totalChapters) {
+            setReprocessingProgress({ done: status.completedChapters ?? 0, total: status.totalChapters });
+          }
+          if (status.status === 'running') return;
           window.clearInterval(pollTimersRef.current[timerKey]);
           delete pollTimersRef.current[timerKey];
           setReprocessingSeriesSlug(null);
+          setReprocessingProgress(null);
+          if (status.status === 'idle') {
+            await refreshReprocessedUploadedSeries(series);
+            setActionNotice({ message: t('The connection to KanaPanel was lost. Please try again.') });
+            return;
+          }
           if (status.status === 'completed') await refreshReprocessedUploadedSeries(series);
           else if (status.status === 'error') setActionNotice({ message: status.error || msg('The comic could not be converted.') });
           if (status.status === 'completed') setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
@@ -4095,6 +4111,7 @@ export default function App() {
           window.clearInterval(pollTimersRef.current[timerKey]);
           delete pollTimersRef.current[timerKey];
           setReprocessingSeriesSlug(null);
+          setReprocessingProgress(null);
           setActionNotice({ message: t('The connection to KanaPanel was lost. Please try again.') });
         }
       };
@@ -6360,6 +6377,7 @@ export default function App() {
               onAutoScrapeSeries={handleAutoScrapeSeries}
               onReprocessSeries={handleReprocessSeries}
               reprocessingSeriesSlug={reprocessingSeriesSlug}
+              reprocessingProgress={reprocessingProgress}
               onOpenUploadModal={() => openUploadModal()}
               onRetag={customSeries.length || cloudSeries.length ? handleRetagLibrary : undefined}
               onReportCommunitySeries={(series) => setReportingSeries(series)}

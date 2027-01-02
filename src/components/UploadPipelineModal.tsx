@@ -452,6 +452,7 @@ export function UploadPipelineModal({
       const status = await statusRes.json() as { status?: string; error?: string; totalChapters?: number; completedChapters?: number };
       if (status.totalChapters) setProgress({ done: status.completedChapters ?? 0, total: status.totalChapters });
       if (status.status === 'completed') return;
+      if (status.status === 'idle') throw new Error(t('The connection to KanaPanel was lost. Please try again.'));
       if (status.status === 'error') throw new Error(status.error || t('The comic could not be converted.'));
     }
     throw new Error(t('The connection to KanaPanel was lost. Please try again.'));
