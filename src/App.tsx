@@ -821,6 +821,8 @@ export default function App() {
     /** A place that the notice offers to open. */
     goTo?: SeriesProgressRecord;
     requiresAuth?: boolean;
+    /** The conversion whose message stays visible until dismissed or retried. */
+    failedConversion?: string;
     /** A new version of the website that opens when the page is loaded again. */
     newVersion?: boolean;
   } | null>(null);
@@ -938,7 +940,6 @@ export default function App() {
     seriesSummary: [],
   });
   const [chapterConverting, setChapterConverting] = useState(false);
-  const [chapterConvertError, setChapterConvertError] = useState<string | null>(null);
   const [readerViewMode, setReaderViewMode] = useState<ReaderViewMode>(() => {
     try {
       const stored = window.localStorage.getItem(READER_VIEW_STORAGE_KEY);
@@ -1391,7 +1392,7 @@ export default function App() {
         hydratedProfileIdRef.current = nextProfileId;
         setActiveProfileId(nextProfileId);
         setChapterConverting(false);
-        setChapterConvertError(null);
+        setActionNotice((current) => current?.failedConversion ? null : current);
         setConversionProgress(NO_PROGRESS);
         setCustomChaptersBySeries({});
         savedUntranslatedRef.current.clear();
@@ -2218,7 +2219,7 @@ export default function App() {
   const [dismissedVersions, setDismissedVersions] = useState(0);
   // Loading the page again would stop these
   const working = isUploadModalOpen || chapterConverting || splittingPanels || batchConvertState.status === 'running';
-  const notice: typeof actionNotice = inspectionTarget
+  const notice: typeof actionNotice = inspectionTarget && !actionNotice?.failedConversion
     ? null
     : (actionNotice ??
       (authError
@@ -2240,7 +2241,7 @@ export default function App() {
   const noticeText = notice?.message;
   const passiveOfflineNotice = noticeText === OFFLINE_NOTICE;
   useEffect(() => {
-    if (!noticeText || notice?.newVersion) return;
+    if (!noticeText || notice?.newVersion || notice?.failedConversion) return;
     const timer = window.setTimeout(dismissNotice, noticeMs);
     return () => window.clearTimeout(timer);
   }, [actionNotice, noticeText, noticeMs]);
@@ -3897,6 +3898,28 @@ export default function App() {
     }
   }, []);
 
+  const clearConversionFailure = useCallback((key: string, chapterSplitScope?: string) => {
+    setActionNotice((current) => {
+      const failed = current?.failedConversion;
+      return failed === key || (chapterSplitScope && failed?.startsWith(`${chapterSplitScope}:`)) ? null : current;
+    });
+  }, []);
+
+  const announceConversionFailure = useCallback(async (
+    key: string,
+    message: string,
+    isCurrent: () => boolean,
+    options?: { requiresAuth?: boolean; partial?: boolean },
+  ) => {
+    if (!isCurrent()) return;
+    const text = message === 'Cloud Gemini OCR failed: AI could not read the selected pages.'
+      ? msg('AI could not read the selected pages.')
+      : message;
+    const title = options?.partial ? t('Panels are ready') : t('Conversion stopped');
+    if (!options?.requiresAuth && await notifyInBackground(title, t(text))) return;
+    if (isCurrent()) setActionNotice({ message: text, requiresAuth: options?.requiresAuth, failedConversion: key });
+  }, []);
+
   /** `waitingJobId` is a conversion that was started before the page was closed. */
   const handleConvertCurrentChapterCloud = useCallback(async (waitingJobId?: string) => {
     if (!activeSeries || !chapterData?.source_uri) return;
@@ -3907,11 +3930,12 @@ export default function App() {
       if (isCurrentProfile()) setConversionProgress(progress);
     };
     const chapterKey = `${activeProfileId}::${activeSeries.series_slug}::${chapterData.chapter_id}`;
+    const conversionKey = JSON.stringify([activeProfileId, activeSeries.series_slug, chapterData.chapter_id, 'read']);
     const isOpen = () => openChapterRef.current === `${activeSeries.series_slug}::${chapterData.chapter_id}`;
     const jobId = waitingJobId ?? crypto.randomUUID();
     rememberConversion(chapterKey, jobId);
+    clearConversionFailure(conversionKey);
     setChapterConverting(true);
-    setChapterConvertError(null);
     try {
       if (waitingJobId) setConversionProgress(NO_PROGRESS);
       const waited = waitingJobId ? await waitForConversion(waitingJobId, showProgress) : undefined;
@@ -3960,11 +3984,7 @@ export default function App() {
       if (!isCurrentProfile()) return;
       if (!res.ok) {
         const errMsg = payload.error || msg('The conversion did not work.');
-        if (res.status === 401 || res.status === 429) {
-          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
-        }
-        setChapterConvertError(errMsg);
-        void notifyInBackground(t('Conversion stopped'), errMsg);
+        void announceConversionFailure(conversionKey, errMsg, isCurrentProfile, { requiresAuth: res.status === 401 });
         return;
       }
       const merged = mergeChapterReaderEdits(normalizeChapterData(payload as ChapterData), chapterData);
@@ -3992,12 +4012,12 @@ export default function App() {
         void announce(t('Ready to read'), t('{title} is converted.', { title: chapterName(converted.title) }), isCurrentProfile);
       }
     } catch (err) {
-      if (isCurrentProfile()) setChapterConvertError(err instanceof Error ? err.message : t('The conversion did not work.'));
+      void announceConversionFailure(conversionKey, err instanceof Error ? err.message : t('The conversion did not work.'), isCurrentProfile);
     } finally {
       forgetConversion(chapterKey, jobId);
       if (isCurrentProfile()) setChapterConverting(false);
     }
-  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, user]);
+  }, [activeSeries, chapterData, activeProfileId, allChapterSummaries, loadLatestChapter, addCustomChapters, announce, announceConversionFailure, clearConversionFailure, saveChapterToAccount, settings.readerLanguage, user]);
 
   // A conversion that was running when the page was closed
   useEffect(() => {
@@ -4023,7 +4043,16 @@ export default function App() {
     if (!chapterData || chapterData.panels.length === 0) return;
     const slug = activeSeries?.series_slug || activeSeriesSlug || 'chapter';
     const isOpen = () => openChapterRef.current === `${slug}::${chapterData.chapter_id}`;
+    const isCurrentProfile = () => auth.currentUser?.uid === user?.uid && hydratedProfileIdRef.current === activeProfileId;
+    const selected = retry === 'page' && panelIndex !== undefined ? chapterData.panels[panelIndex] : undefined;
+    const chapterSplitScope = JSON.stringify([activeProfileId, slug, chapterData.chapter_id, 'split']);
+    const conversionKey = `${chapterSplitScope}:${retry ?? 'initial'}:${selected?.page_number ?? selected?.panel_id ?? ''}`;
+    const reportFailure = (message: string, options?: { requiresAuth?: boolean; partial?: boolean }) => {
+      if (!auto) void announceConversionFailure(conversionKey, message, isCurrentProfile, options);
+      else if (isOpen() && isCurrentProfile()) setSplitError(message);
+    };
     const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id)?.data_url ?? '';
+    if (!auto) clearConversionFailure(conversionKey, retry === 'chapter' ? chapterSplitScope : undefined);
     setConversionProgress(NO_PROGRESS);
     setSplittingPanels(true);
     setSplitError(null);
@@ -4098,14 +4127,11 @@ export default function App() {
       };
       if (!res.ok) {
         const errMsg = payload.error || msg('Could not cut the pages into panels.');
-        if (res.status === 401 || res.status === 429) {
-          if (!auto) setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
-        }
-        if (isOpen()) setSplitError(errMsg);
+        reportFailure(errMsg, { requiresAuth: res.status === 401 });
         return;
       }
       if (!Array.isArray(payload.panels) || payload.panels.length === 0) {
-        setSplitError(t('No panels were returned for this chapter.'));
+        reportFailure(t('No panels were returned for this chapter.'));
         return;
       }
       const mergedSplit = mergeChapterReaderEdits(
@@ -4130,26 +4156,25 @@ export default function App() {
           ),
         });
       }
-      if (!isOpen()) {
-        // The reader went on to another chapter; the panels are only saved
-      } else if (payload.notice) {
-        setSplitError(payload.notice);
-      } else if (payload.aiFailedPages) {
-        setSplitError(plural(payload.aiFailedPages, 'Text on {count} page could not be read. Try again in a few minutes.', 'Text on {count} pages could not be read. Try again in a few minutes.'));
-      }
+      const warning = payload.notice || (payload.aiFailedPages
+        ? plural(payload.aiFailedPages, 'Text on {count} page could not be read. Try again in a few minutes.', 'Text on {count} pages could not be read. Try again in a few minutes.')
+        : null);
       if (isOpen()) setChapterData(nextChapter);
-      if (!auto) void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }));
+      if (warning) reportFailure(warning, { partial: true });
+      else if (!auto && mergedSplit.conflicts === 0) {
+        void announce(t('Panels are ready'), plural(nextChapter.panels.length, '{title}: {count} panel.', '{title}: {count} panels.', { title: chapterName(nextChapter.title) }), isCurrentProfile);
+      }
       addCustomChapters(slug, [nextChapter]);
       setEditedChapter(slug, nextChapter, activeProfileId);
       if (!(await saveChapterToAccount(nextChapter, savedDataUrl)) && isOpen()) {
         setSplitError(t('Panels are cut on this device, but could not be saved to your account.'));
       }
     } catch (err) {
-      if (isOpen()) setSplitError(err instanceof Error ? err.message : t('Panel splitting request failed.'));
+      reportFailure(err instanceof Error ? err.message : t('Panel splitting request failed.'));
     } finally {
       setSplittingPanels(false);
     }
-  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, saveChapterToAccount, settings.readerLanguage, readerSettings.panelOrder]);
+  }, [chapterData, user, activeSeries, activeSeriesSlug, activeProfileId, allChapterSummaries, addCustomChapters, announce, announceConversionFailure, clearConversionFailure, saveChapterToAccount, settings.readerLanguage, readerSettings.panelOrder]);
 
   // Whole pages are too small to read on a phone, so they are cut as soon as a chapter opens
   useEffect(() => {
@@ -5119,6 +5144,8 @@ export default function App() {
     !settings.hideTranslationUntilTapped && Boolean(chapterData) &&
     chapterDataSlug === activeSeries?.series_slug && chapterData?.chapter_id === currentChapterId &&
     !chapterConverting && !splittingPanels;
+  const canReadChapterWithAi = chapterData?.is_live_scraped && !chapterData.requires_purchase &&
+    chapterData.source_uri && chapterDataSlug === activeSeries?.series_slug && chapterData.chapter_id === currentChapterId;
 
   // Each answer starts the next batch for the chapter the reader is viewing.
   useEffect(() => {
@@ -5877,7 +5904,9 @@ export default function App() {
             <div
               data-testid="action-notice-banner"
               className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:end-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
-                labCoversScreen ? 'top-2' : 'top-16'
+                labCoversScreen ? 'top-2' : notice.failedConversion
+                  ? 'bottom-[calc(max(var(--tab-bar-height,0px),env(safe-area-inset-bottom,0px))+0.5rem)] [body:has([role=dialog])_&]:bottom-auto'
+                  : 'top-16'
               } ${passiveOfflineNotice ? '[body:has([aria-modal=true])_&]:hidden' : ''}`}
               style={{
                 backgroundColor: 'var(--reader-surface)',
@@ -6261,6 +6290,9 @@ export default function App() {
                       : undefined
                   }
                   findingChapters={activeScrapeJob?.status === 'running'}
+                  readWithAi={canReadChapterWithAi
+                    ? { start: () => void handleConvertCurrentChapterCloud(), converting: chapterConverting }
+                    : undefined}
                 />
 
                 {comicViewMode !== 'panel-lab' && offlineControls}
@@ -6275,32 +6307,7 @@ export default function App() {
                   </p>
                 )}
 
-                {chapterData?.is_live_scraped && !chapterData.requires_purchase && chapterData.source_uri && (
-                  <div className="pt-1 space-y-2">
-                    <Button variant="primary"
-                      type="button"
-                      disabled={chapterConverting}
-                      onClick={() => void handleConvertCurrentChapterCloud()}
-                      data-testid="convert-chapter-cloud-btn"
-                    >
-                      <RefreshCw
-                        className={chapterConverting ? 'animate-spin' : undefined}
-                        aria-hidden="true"
-                      />
-                      <span>
-                        {chapterConverting
-                          ? t('Converting...')
-                          : t('Read with AI')}
-                      </span>
-                    </Button>
-                    {chapterConverting && <ConversionProgressBar progress={conversionProgress} canLeave />}
-                    {chapterConvertError && (
-                      <p role="alert" className="text-sm font-bold">
-                        {t(chapterConvertError)}
-                      </p>
-                    )}
-                  </div>
-                )}
+                {chapterConverting && canReadChapterWithAi && <ConversionProgressBar progress={conversionProgress} canLeave />}
               </div>
 
               {/* Loading / Error / Paywalled / Vertical Panel Stream */}
@@ -6820,7 +6827,7 @@ export default function App() {
         settings={settings}
         speakingId={speakingId}
         loadingSpeechId={loadingSpeechId}
-        speechNotice={actionNotice}
+        speechNotice={actionNotice?.failedConversion ? null : actionNotice}
         wordBoundaryEditor={inspectedDialogue && wordBoundaryLocation ? (
           <WordBoundaryEditor line={inspectedDialogue} onSave={handleSaveWordBoundaries} />
         ) : null}
@@ -6835,7 +6842,7 @@ export default function App() {
         onClose={() => {
           ++wordTranslateReqRef.current;
           setInspectionTarget(null);
-          setActionNotice(null);
+          setActionNotice((current) => current?.failedConversion ? current : null);
         }}
       />
 

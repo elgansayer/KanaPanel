@@ -208,6 +208,36 @@ try {
   step('a link that cannot be opened says why, instead of loading for ever');
   await back.context().close();
 
+  const retryTab = await newReader();
+  const ocrFailure = 'AI could not read the selected pages.';
+  const ocrResponse = { status: 502, json: { error: `Cloud Gemini OCR failed: ${ocrFailure}` } };
+  const conversionPath = '**/api/series/convert-chapter';
+  await retryTab.route(conversionPath, (route) => route.fulfill(ocrResponse), { times: 1 });
+  await addLink(retryTab, 321);
+  const notice = retryTab.getByTestId('action-notice-banner');
+  await notice.getByText(ocrFailure, { exact: true }).waitFor();
+  const status = retryTab.getByTestId('action-notice-status');
+  assert.equal(await status.getAttribute('role'), 'status');
+  assert.equal(await status.textContent(), ocrFailure);
+  assert.equal(await retryTab.getByRole('alert').filter({ hasText: ocrFailure }).count(), 0);
+
+  assert.equal(await retryTab.getByTestId('convert-chapter-cloud-btn').count(), 0);
+  await retryTab.getByTestId('chapter-more-btn').click();
+  const menu = retryTab.getByTestId('chapter-more');
+  const readWithAi = menu.getByRole('button', { name: 'Read with AI', exact: true });
+  const { promise: retried, resolve: holdRetry } = Promise.withResolvers();
+  await retryTab.route(conversionPath, holdRetry, { times: 1 });
+  await readWithAi.click();
+  const retry = await retried;
+  await menu.waitFor({ state: 'detached' });
+  await notice.waitFor({ state: 'detached' });
+  await retry.fulfill(ocrResponse);
+  await notice.getByText(ocrFailure, { exact: true }).waitFor();
+  await notice.getByRole('button', { name: 'Close message' }).click();
+  await notice.waitFor({ state: 'detached' });
+  await retryTab.context().close();
+  step('the chapter menu retries Read with AI and OCR failures appear as dismissible notices');
+
   // A regular reader, on the store build's own origin with no website cookie.
   execFileSync('npx', ['vite', 'build', '--mode', 'mobile', '--logLevel', 'error'], {
     env: { ...process.env, VITE_API_BASE_URL: site, VITE_FIREBASE_EMULATORS: 'true' },
