@@ -5428,6 +5428,88 @@ async function startServer() {
     res.status(202).json(job);
   });
 
+  // Save local OCR panels for an uploaded comic without calling AI.
+  app.post('/api/series/reprocess-upload-local', readAppJson, async (req, res) => {
+    if (rejectIfPlayStoreMode(res)) return;
+    const user = await requireVerifiedUser(req, res, 'Sign in with Google to process this comic.');
+    if (!user) return;
+    const isAdmin = isAdminUser(user, ADMIN_EMAILS);
+    if (!isAdmin && !enforceRateLimit(res, `reprocess-local:hr:${user.accountId}`, 30, HOUR_MS, 'Hourly reprocessing limit reached. Please try again later.')) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const seriesSlug = String(body.seriesSlug || '').trim().toLowerCase();
+    const manifestUrl = String(body.manifestUrl || '').trim();
+    if (!SLUG_RE.test(seriesSlug)) {
+      res.status(400).json({ error: 'Invalid series slug.' });
+      return;
+    }
+    const location = parseUploadUrl(manifestUrl);
+    if (!location) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    if (!uploadStore.ownsLocation(user.uid, location) && !isAdmin) {
+      res.status(403).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const seriesDir = uploadStore.dirOf(location);
+    let manifestRecord: Record<string, unknown>;
+    try {
+      manifestRecord = JSON.parse(await fs.promises.readFile(path.join(seriesDir, 'manifest.json'), 'utf-8')) as Record<string, unknown>;
+    } catch {
+      res.status(404).json({ error: 'This comic is no longer available.' });
+      return;
+    }
+    const summaries = (Array.isArray(manifestRecord.chapters) ? manifestRecord.chapters : [])
+      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
+    const incoming = (Array.isArray(body.chapters) ? body.chapters : [])
+      .filter((chapter): chapter is Record<string, unknown> => Boolean(chapter && typeof chapter === 'object' && typeof (chapter as Record<string, unknown>).chapter_id === 'string'));
+    if (incoming.length === 0) {
+      res.status(400).json({ error: 'No chapters yet.' });
+      return;
+    }
+    const byId = new Map(summaries.map((summary) => [String(summary.chapter_id), summary]));
+    const updatedAt = Date.now();
+    const savedChapters: number[] = [];
+    for (const input of incoming) {
+      const chapterId = String(input.chapter_id || '').trim();
+      const summary = byId.get(chapterId);
+      if (!summary || !CHAPTER_ID_RE.test(chapterId)) continue;
+      const panels = Array.isArray(input.panels) ? input.panels as Array<Record<string, unknown>> : [];
+      const problem = panels.length === 0 ? 'Provide the panels to split.' : panelsError(panels, Infinity);
+      if (problem) {
+        res.status(400).json({ error: problem });
+        return;
+      }
+      const chapterDir = resolveUploadFile(seriesDir, chapterId);
+      const dataPath = path.join(chapterDir, 'data.json');
+      if (!fs.existsSync(dataPath)) continue;
+      const existing = JSON.parse(await fs.promises.readFile(dataPath, 'utf-8')) as Record<string, unknown>;
+      const updated = {
+        ...existing,
+        panels,
+        panel_split_mode: typeof input.panel_split_mode === 'string' ? input.panel_split_mode : existing.panel_split_mode ?? 'none',
+        local_ocr: true,
+        cloud_converted: false,
+        updated_at: updatedAt,
+      };
+      await fs.promises.writeFile(dataPath, JSON.stringify(updated, null, 2), 'utf-8');
+      summary.panel_count = panels.length;
+      summary.has_spaced_kana = panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
+      savedChapters.push(panels.length);
+    }
+    if (savedChapters.length === 0) {
+      res.status(400).json({ error: 'The page images could not be loaded. Please try again.' });
+      return;
+    }
+    const updatedManifest = {
+      ...manifestRecord,
+      generated_at: new Date().toISOString(),
+      chapters: summaries,
+    };
+    await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+    res.json({ ok: true, chapters: savedChapters.length });
+  });
+
   // 8. Live GigaViewer update checker endpoint (requires sign-in + hourly quota)
   app.post('/api/series/check-updates', readAppJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
