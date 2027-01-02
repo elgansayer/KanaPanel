@@ -6666,11 +6666,6 @@ export default function App() {
               />
             </aside>}
           </div>
-          {inPanelLab && offlineControls && !labCoversScreen && (
-            <div className="mx-auto w-full max-w-[96rem] px-3 sm:px-6 py-3 pb-[max(1rem,var(--tab-bar-height,0px))] sm:pb-3">
-              {offlineControls}
-            </div>
-          )}
           </>
         )}
       </main>
