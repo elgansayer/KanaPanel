@@ -4,7 +4,7 @@ KanaPanel helps low-vision readers and language learners work through a comic on
 
 ## Foundations
 
-The reader uses the same React controls in the browser and in the Android and iOS apps packaged by Capacitor. [The foundation stylesheet](src/ui/foundations/tokens.css) defines the reader's four palettes and its shared control and focus metrics. [The app stylesheet](src/index.css) applies them to the document and buttons. [The website stylesheet](src/website/website.css) adds its own font, text sizes and dark-theme accent, and the [public front page](site/) has its own layout.
+The reader uses the same React controls in the browser and in the Android app packaged by Capacitor. [The foundation stylesheet](src/ui/foundations/tokens.css) defines the reader's four palettes and its shared control and focus metrics. [The app stylesheet](src/index.css) applies them to the document and buttons. [The website stylesheet](src/website/website.css) adds its own font, text sizes and dark-theme accent, and the [public front page](site/) has its own layout.
 
 | Role | KanaPanel source | How to use it |
 | --- | --- | --- |

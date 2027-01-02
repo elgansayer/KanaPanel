@@ -36,8 +36,6 @@ data/private/
 
 # Native build artifacts (generated locally when running Capacitor or Bubblewrap TWA)
 android-twa/
-ios/App/Pods/
-ios/DerivedData/
 android/.gradle/
 android/app/build/
 android/build/

@@ -77,9 +77,9 @@ comics, words, titles, file names, addresses, searches, names or IDs. If somethi
 (`docs/privacy/index.html`, `src/utils/legalPages.ts`) and the Play answers first. Run `npm run test:signed-in improve`
 after changing any of it. `npm run reports` prints what arrived as plain text. A confirmed bug goes to GitHub by hand and without the reader's own words, because issues are public.
 
-## Android and iOS apps
+## Android app
 
-`npm run sync:mobile` builds the store edition and copies it into `android/` and `ios/`. Read
-`mobile/docs/BUILD.md` before changing `src/native/`, `android/`, `ios/` or `vite.config.ts`. If you
+`npm run sync:mobile` builds the store edition and copies it into `android/`. Read
+`mobile/docs/BUILD.md` before changing `src/native/`, `android/` or `vite.config.ts`. If you
 add a permission, SDK or network call, also update `docs/privacy/index.html` and the Play answers in
 `mobile/docs/PLAY-CONSOLE-ANSWERS.md`.

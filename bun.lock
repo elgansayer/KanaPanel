@@ -11,7 +11,6 @@
         "@capacitor/app": "^9.0.3",
         "@capacitor/core": "^9.2.1",
         "@capacitor/filesystem": "^9.0.0",
-        "@capacitor/ios": "^9.2.1",
         "@capacitor/share": "^9.0.3",
         "@firebase/eslint-plugin-security-rules": "^0.0.2",
         "@fontsource/biz-udpgothic": "^5.3.1",
@@ -258,7 +257,6 @@
 
     "@capacitor/filesystem": ["@capacitor/filesystem@9.0.0", "", { "dependencies": { "@capacitor/synapse": "^1.0.4" }, "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-+vyUuzuWFpBAhzOUF1AbfX4BqnUhRZBRrIDyYsBMjwoW9Y9PgJ/4RXDVQTm8pADasdvpGV6qF9jMJgSV+/GXCg=="],
 
-    "@capacitor/ios": ["@capacitor/ios@9.2.1", "", { "peerDependencies": { "@capacitor/core": "^9.2.0" } }, "sha512-+BuxY5Q/N85J4MRp94SoUx8F9hjwgWWMLatb+x4Bk9ElEAOGTqsYrWTj8NI8nX5MzAYAbBK66+c4Hhce7p7pGg=="],
 
     "@capacitor/share": ["@capacitor/share@9.0.3", "", { "peerDependencies": { "@capacitor/core": ">=9.0.0" } }, "sha512-0vpyFfZob0f0dLu2ZnDkVwBb926eqMPg6hrHM2/fJ32XpVMO90PXJZt6QHOjtmU1c8RjM2hSjzLIMlHBi1n0EA=="],
 

@@ -143,7 +143,7 @@ export function setLastActiveProfileId(
 
 /**
  * Validates an optional backend origin (`VITE_API_BASE_URL`) used when running
- * inside a native iOS/Android Capacitor WebView where `/api/*` requests must
+ * inside a native Android Capacitor WebView where `/api/*` requests must
  * target the deployed HTTPS backend server.
  */
 export function sanitizeApiBaseUrl(rawBase?: string | null): string {

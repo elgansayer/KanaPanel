@@ -2,7 +2,7 @@ import { isPlayStoreModeFlag } from '../utils/moderationHelper';
 import { t } from '../i18n/messages';
 
 /**
- * True in the App Store / Google Play edition (`npm run build:mobile`).
+ * True in the Android edition (`npm run build:mobile`).
  *
  * The store edition supports free Tonari episodes, personal files and the built-in gallery.
  * It has no community gallery, no Python pipeline guide and

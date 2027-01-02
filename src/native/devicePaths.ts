@@ -1,6 +1,6 @@
 /**
  * Comics added in the native app are stored in the app's private files. Their URLs are saved as
- * `/device/...`, not as absolute paths, because iOS moves the app container on every update.
+ * `/device/...`, not as absolute paths.
  */
 export const DEVICE_PREFIX = '/device/';
 

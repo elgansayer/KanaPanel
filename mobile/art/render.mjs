@@ -42,9 +42,5 @@ if (fs.existsSync(res)) {
     await save(svg(placed(0.78, true)), 108 * d, 108 * d, path.join(dir, 'ic_launcher_monochrome.png'));
   }
 }
-const iosIcon = at('ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png');
-if (fs.existsSync(path.dirname(iosIcon))) {
-  await sharp(Buffer.from(svg(placed(1.15), YELLOW)), { density: 192 }).resize(1024, 1024).removeAlpha().png().toFile(iosIcon);
-}
 
 await save(svg(placed(1.15), YELLOW), 512, 512, at('fastlane/metadata/android/en-GB/images/icon.png'));

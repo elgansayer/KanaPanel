@@ -104,8 +104,7 @@ bundle; adding and deleting comics, restart, offline reading, word popup, quiz, 
 speech and 200% text on earlier builds of the same version.
 
 Not tested: Google sign-in, AI reading, cloud translation and audio, account deletion in the app, PDF
-import, every theme, TalkBack, Android 8, a physical phone, sending a report email, and iOS beyond a
-simulator build.
+import, every theme, TalkBack, Android 8, a physical phone, and sending a report email.
 
 ## Tested on 1.0.1 (10001)
 
@@ -124,7 +123,7 @@ credits, the reader's own key, reporting a translation, deleting an account, and
 comics from publishers' links.
 
 Not tested: Google sign-in and account deletion in the installed app, moving a guest's comics into an
-account on a phone, real AI reading in the app, the phone's own AI, TalkBack, Android 8 to 14, and iOS.
+account on a phone, real AI reading in the app, the phone's own AI, TalkBack, and Android 8 to 14.
 
 ## Tested on 1.3.0 (10300)
 
@@ -140,7 +139,7 @@ five languages: all 40 lines, their languages and their directions were right. T
 with printed letters. Handwritten letters and real books were not tried.
 
 Not tested: the phone's own translator for the new languages on a real phone, voices for languages that are not
-installed, TalkBack, and iOS.
+installed, and TalkBack.
 
 ## Tested on 1.4.0 (10400)
 

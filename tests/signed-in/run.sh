@@ -15,7 +15,7 @@ trap 'rm -rf "$run"' EXIT
 
 # A copy, because the server keeps its data next to its code.
 git ls-files -co --exclude-standard | while IFS= read -r f; do [ -f "$f" ] && printf '%s\n' "$f"; done \
-  | grep -Ev '^(android|ios|mobile|fastlane)/' | tar -cf - -T - | tar -xf - -C "$run"
+  | grep -Ev '^(android|mobile|fastlane)/' | tar -cf - -T - | tar -xf - -C "$run"
 mkdir "$run/node_modules"
 # Keep Vite's generated dependency cache local to this run while sharing installed dependencies.
 while IFS= read -r -d '' package; do
