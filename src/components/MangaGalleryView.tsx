@@ -184,6 +184,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   };
 
   const status = (s: SeriesEntry): string => {
+    if (reprocessingSeriesSlug === s.series_slug) return t('Reprocessing...');
     const job = scrapeJobs[s.series_slug];
     if (job?.status === 'running') return t('Looking for chapters. Found: {count}', { count: job.discoveredCount });
     if (job?.status === 'error') return t('Could not look for chapters: {error}', { error: t(job.error ?? '') });

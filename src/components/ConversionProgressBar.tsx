@@ -33,10 +33,12 @@ export const ConversionProgressBar: React.FC<{ progress: ConversionProgress; sta
           style={{ width: `${total ? (done / total) * 100 : 100}%`, backgroundColor: 'var(--reader-accent)' }}
         />
       </div>
-      <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
-        {t('A long chapter can take several minutes. You can use another tab, and KanaPanel can notify you when it is ready.')}{' '}
-        {canLeave && t('You can also close this page and come back later.')}
-      </p>
+      {canLeave && (
+        <p className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>
+          {t('A long chapter can take several minutes. You can use another tab, and KanaPanel can notify you when it is ready.')}{' '}
+          {t('You can also close this page and come back later.')}
+        </p>
+      )}
     </div>
   );
 };
