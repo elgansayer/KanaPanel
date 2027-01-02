@@ -4040,7 +4040,15 @@ export default function App() {
       const res = await fetch(resolveApiUrl('/api/series/reprocess-upload'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders },
-        body: JSON.stringify({ seriesSlug: slug, manifestUrl: series.manifest_url }),
+        body: JSON.stringify({
+          seriesSlug: slug,
+          manifestUrl: series.manifest_url,
+          mode: 'smart',
+          language: cleanLanguage(series.language) ?? undefined,
+          direction: series.identification?.metadata.direction === 'vertical' ? 'vertical'
+            : series.identification?.metadata.direction === 'rtl' ? 'rtl' : 'horizontal',
+          allowAiHelp: true,
+        }),
       });
       const initial = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) {
