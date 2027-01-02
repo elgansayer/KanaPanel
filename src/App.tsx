@@ -3855,10 +3855,14 @@ export default function App() {
 
   const handleReprocessSeries = useCallback(
     async (series: SeriesEntry) => {
+      if (!isAdmin) {
+        await handleAutoScrapeSeries(series);
+        return;
+      }
       setReprocessingSeriesSlug(series.series_slug);
       await handleConvertAllCloud(true, [series], true);
     },
-    [handleConvertAllCloud]
+    [isAdmin, handleAutoScrapeSeries, handleConvertAllCloud]
   );
 
   /** Saves a chapter to the signed-in account so other devices get it. Returns false if that failed. */
@@ -6084,7 +6088,7 @@ export default function App() {
               onLoadPrivateDetails={handleLoadPrivateComicDetails}
               onDeleteOwnSeries={handleDeleteOwnSeries}
               onAutoScrapeSeries={handleAutoScrapeSeries}
-              onReprocessSeries={isAdmin ? handleReprocessSeries : undefined}
+              onReprocessSeries={handleReprocessSeries}
               reprocessingSeriesSlug={reprocessingSeriesSlug}
               onOpenUploadModal={() => openUploadModal()}
               onRetag={customSeries.length || cloudSeries.length ? handleRetagLibrary : undefined}

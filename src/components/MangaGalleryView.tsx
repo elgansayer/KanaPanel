@@ -516,7 +516,7 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
           onContinue={progressBySeries[detailed.series_slug]?.lastChapterId ? () => onSelectSeries(detailed.series_slug) : undefined}
           onFindChapters={hasPublisherPage(detailed) ? () => void onAutoScrapeSeries(detailed) : undefined}
           onReprocess={hasPublisherPage(detailed) && onReprocessSeries ? () => void onReprocessSeries(detailed) : undefined}
-          reprocessing={reprocessingSeriesSlug === detailed.series_slug}
+          reprocessing={reprocessingSeriesSlug === detailed.series_slug || scrapeJobs[detailed.series_slug]?.status === 'running'}
           onDelete={
             detailed.is_community
               ? canDeleteCommunitySeries(detailed, user?.uid, isAdmin)
