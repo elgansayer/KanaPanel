@@ -46,6 +46,7 @@ import { PAGE_IMAGE_FIELDS, type DialogueEntry, type NormalizedBox2D } from './s
 import { ServerLocalOcr, localLinesToDialogues, type ServerLocalLine, type ServerOcrDirection } from './src/server/localOcr.ts';
 import { needsReprocessReservation, resolveReprocessAi } from './src/utils/reprocessAi.ts';
 import { parseLocalReprocessChapters } from './src/utils/reprocessLocal.ts';
+import { writeFileAtomic } from './src/utils/atomicWrite.ts';
 import {
   isAdminUser,
   parseAdminEmails,
@@ -5462,7 +5463,7 @@ async function startServer() {
             cloud_converted: aiUsed,
             updated_at: updatedAt,
           };
-          await fs.promises.writeFile(dataPath, JSON.stringify(updatedChapter, null, 2), 'utf-8');
+          await writeFileAtomic(dataPath, JSON.stringify(updatedChapter, null, 2));
           summary.panel_count = nextPanels.length;
           summary.has_spaced_kana = nextPanels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
           job.completedChapters += 1;
@@ -5472,7 +5473,7 @@ async function startServer() {
           generated_at: new Date().toISOString(),
           chapters,
         };
-        await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+        await writeFileAtomic(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2));
         if (processedPages === 0) throw new Error('AI could not read the selected pages.');
         if (aiUsed) aiCosts.comicUploaded(processedPages, comicCost);
         refundIfUnused();
@@ -5561,7 +5562,7 @@ async function startServer() {
         cloud_converted: false,
         updated_at: updatedAt,
       };
-      await fs.promises.writeFile(dataPath, JSON.stringify(updated, null, 2), 'utf-8');
+      await writeFileAtomic(dataPath, JSON.stringify(updated, null, 2));
       summary.panel_count = input.panels.length;
       summary.has_spaced_kana = input.panels.some((panel) => Array.isArray(panel.dialogues) && panel.dialogues.length > 0);
     }
@@ -5570,7 +5571,7 @@ async function startServer() {
       generated_at: new Date().toISOString(),
       chapters: summaries,
     };
-    await fs.promises.writeFile(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2), 'utf-8');
+    await writeFileAtomic(path.join(seriesDir, 'manifest.json'), JSON.stringify(updatedManifest, null, 2));
     res.json({ ok: true, chapters: updates.length });
   });
 
