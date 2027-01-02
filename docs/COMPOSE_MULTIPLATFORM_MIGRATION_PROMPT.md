@@ -4,9 +4,9 @@ Use this document as the task brief for a future implementation session. Run eac
 
 ## Mission
 
-Migrate KanaPanel's reader and study app toward Compose Multiplatform on Android, iOS and web, while keeping every supported user journey available during the transition. Treat KanaPanel and Shima Sanpo, whose repository is named Renshuu-Islands, as companion projects. Share as much tested code, design and tooling as their product requirements and platform behavior permit.
+Migrate KanaPanel's reader and study app toward Compose Multiplatform on Android and web, while keeping every supported user journey available during the transition. Treat KanaPanel and Shima Sanpo, whose repository is named Renshuu-Islands, as companion projects. Share as much tested code, design and tooling as their product requirements and platform behavior permit.
 
-Start by extracting portable contracts and proving one low-risk feature on all three platforms. Preserve KanaPanel's high-contrast reading, accessible comic navigation and support for multiple writing systems. Preserve Shima Sanpo's listening practice, course data and screen-off playback. Both products keep their names, application IDs, user data and release schedules. An inaccessible or unreliable target can continue using its established UI while the other targets ship tested slices. Keep the public and legal pages in accessible HTML.
+Start by extracting portable contracts and proving one low-risk feature on both platforms. Preserve KanaPanel's high-contrast reading, accessible comic navigation and support for multiple writing systems. Preserve Shima Sanpo's listening practice, course data and screen-off playback. Both products keep their names, application IDs, user data and release schedules. An inaccessible or unreliable target can continue using its established UI while the other targets ship tested slices. Keep the public and legal pages in accessible HTML.
 
 Complete a phase through its stated checks and a reviewable pull request. Record gaps against the phase exit criteria and continue independent work when a device, signing identity or platform capability blocks a particular target.
 
@@ -17,7 +17,7 @@ Complete a phase through its stated checks and a reviewable pull request. Record
 3. Record each baseline commit, dependency/toolchain versions, application IDs, signing/update requirements and existing supported OS and browser versions. Distinguish documented support, build evidence and on-device evidence.
 4. Capture baseline reference screenshots, accessibility trees, fixture results and performance measurements. Use KanaPanel-owned sample comics and project-authorized Shima Sanpo fixtures. Use emulator accounts and stub providers.
 5. Write a screen and feature ledger before choosing the first migration slice. For each entry record the current implementation, affected editions, behavior, known gaps, owner, primary test and fallback. Record whether it is already shared, a proposed shared module, or a platform adapter.
-6. Verify the technical choices with the official guides at execution time. Pin a compatible Kotlin, Compose, Gradle, Android Gradle Plugin, JDK and Xcode combination. Evaluate library support separately for common code, Android, Kotlin/Native iOS and the selected browser target.
+6. Verify the technical choices with the official guides at execution time. Pin a compatible Kotlin, Compose, Gradle, Android Gradle Plugin and JDK combination. Evaluate library support separately for common code, Android and the selected browser target.
 7. Preserve the existing build and tests in CI. Publish and review each migration branch through the owning repo's workflow. Put the exact tested revision and results in its PR. A PR can open while gates run.
 
 Official references to recheck:
@@ -25,10 +25,8 @@ Official references to recheck:
 - [Kotlin target support](https://kotlinlang.org/docs/multiplatform/supported-platforms.html)
 - [Compose compatibility and versioning](https://kotlinlang.org/docs/multiplatform/compose-compatibility-and-versioning.html)
 - [Compose accessibility](https://kotlinlang.org/docs/multiplatform/compose-accessibility.html)
-- [Compose accessibility on iOS](https://kotlinlang.org/docs/multiplatform/compose-ios-accessibility.html)
 - [Kotlin/Wasm browser requirements](https://kotlinlang.org/docs/wasm-overview.html)
 - [Android app signing and update identity](https://developer.android.com/studio/publish/app-signing)
-- [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 
 ## Start the audit here
 
@@ -41,10 +39,10 @@ Paths describe the baseline when this brief was written. Update the ledger if th
 | Reader and language | `src/types/reader.ts`, `src/utils/{readerState,readerEdits,pageReading,chapterShape,comicLine,letters,languages,ordering}.ts`, `src/components/{PanelStream,PanelLightbox,ChapterTranscript,ComicLine,DictionaryDetails,WordBoundaryEditor}.tsx` | `android/core/` JVM code, `android/contentgen/`, `data/`, `spec/courses/`, `android/PARITY.md` |
 | Interchange | `src/utils/islandPack.ts`, `src/utils/fixtures/island-pack/`, `src/components/LanguageIslandView.tsx` | `spec/island-pack/` and its examples, `android/core/src/main/kotlin/com/elgansayer/shimasanpo/core/interop/IslandPack.kt`, browser implementations and tests |
 | Data and auth | `src/services/firestoreService.ts`, `src/firebase.ts`, `src/native/{comicStore,profileComics,nativeAuth}.ts`, `src/utils/{profileStorage,clientCache,wordBoundaryStorage}.ts`, `firestore.rules`, `storage.rules` | `android/app/` files `data/StateRepository.kt`, `data/UserDatabase.kt`, `android/docs/IMPORT.md`, `server/README.md` |
-| Platform capabilities | `capacitor.config.ts`, `android/`, `ios/`, `src/native/{deviceSpeech,phoneAi,cutPages,downloadComic}.ts`, `mobile/docs/BUILD.md` | `android/app/` files `playback/PlaybackService.kt` and `playback/ExoAudioSink.kt`, `android/gradle/libs.versions.toml`, `android/docs/BUILD.md` |
+| Platform capabilities | `capacitor.config.ts`, `android/`, `src/native/{deviceSpeech,phoneAi,cutPages,downloadComic}.ts`, `mobile/docs/BUILD.md` | `android/app/` files `playback/PlaybackService.kt` and `playback/ExoAudioSink.kt`, `android/gradle/libs.versions.toml`, `android/docs/BUILD.md` |
 | Delivery and privacy | `site/`, `server.ts`, `vite.config.ts`, `deploy/README.md`, `docs/privacy/index.html`, `src/utils/legalPages.ts`, `mobile/docs/PLAY-CONSOLE-ANSWERS.md`, `.github/workflows/` | `docs/` public and privacy pages, `Makefile`, `.factory/verify.sh`, `SHA256SUMS`, `android/docs/{PLAY-STORE,KNOWN-GAPS,TEST-RESULTS}.md` |
 
-KanaPanel's browser and Capacitor store editions use the same React app with different entry points and feature availability. Its server remains in Node and Express. Shima Sanpo's Android application uses Jetpack Compose Material 3 and Media3, and its reference web app uses DOM JavaScript and CSS. The inspected sibling revision has no tracked iOS application. Treat its Android core as JVM code until you prove that a subset compiles on every destination target. Inspect each feature's actual behavior and edition policy in code and tests when documents disagree.
+KanaPanel's browser and Capacitor store editions use the same React app with different entry points and feature availability. Its server remains in Node and Express. Shima Sanpo's Android application uses Jetpack Compose Material 3 and Media3, and its reference web app uses DOM JavaScript and CSS. Treat its Android core as JVM code until you prove that a subset compiles on every destination target. Inspect each feature's actual behavior and edition policy in code and tests when documents disagree.
 
 | Edition | Baseline capability to reverify |
 |---|---|
@@ -112,30 +110,24 @@ Start with a Compose screen reachable from an internal route in the current sign
 
 Retain `app.kanapanel.reader`, production signing and monotonic version codes for in-place upgrades. Check the actual minimum and target SDK and existing API 35 and 37 emulator lanes against repository instructions. Exercise TalkBack, large display and font sizes, gesture and button navigation, external keyboard, safe insets, offline device TTS and conversion capability detection. Keep device conversion adaptations and unsupported device states visible. Treat Shima Sanpo's Media3 service, audio focus, lock-screen controls and background playback as requirements of that product whenever moving audio code.
 
-### iOS
-
-Benchmark the current iOS build first. Its build guide said that device execution remained unverified. Recheck the status before claiming a baseline for parity. Build and run the Compose host via a pinned macOS/Xcode CI lane. Cover arm64 simulator and real device builds as applicable. Exercise VoiceOver and Full Keyboard Access, Dynamic Type, text entry and IME, touch, safe areas, sheet dismiss, foreground/background transitions, file picker and share, session restoration and audio interruptions.
-
-Validate native auth, keychain and file storage adapters. Check the current App Review login requirements, privacy manifests and signing. Preserve scheme and URL handling and app/bundle identity. Build-only iOS evidence verifies compilation. Record real-device, simulator and release-signing evidence separately.
-
 ### Web
 
 Keep the public pages in `site/` and the existing HTML legal and support endpoints. Evaluate a Compose browser pilot on an isolated app route while maintaining supported DOM routes and fallback. Compare Kotlin/Wasm and alternative build options against actual browser support, interop, package sizes, cache behavior, content security policy and accessibility. Preserve HTTPS, service-worker scope, navigation fallback, reload, URL query state, browser history and deep links such as `/app/island` and `/admin`.
 
 Test Chrome, Firefox and Safari according to the advertised support policy. Include real keyboard and screen-reader runs, selection/copy/print where supported, 200% text and browser zoom, browser translation interactions, reduced motion, focus visibility, text input and IME, high-contrast/forced-colors where supported, and slow or unavailable network. Verify that an unsupported browser or initialization failure can reach the current reader without losing its URL, session or unsaved work.
 
-Authorize a default Compose web switch only with accessibility, runtime and persistence parity for the supported matrix. A supported long-term option is native Compose on Android and iOS with the DOM React reader on web, sharing verified Kotlin domain modules and contracts where they fit the browser. A narrower Compose browser surface can ship independently once it passes its own gates.
+Authorize a default Compose web switch only with accessibility, runtime and persistence parity for the supported matrix. A supported long-term option is native Compose on Android with the DOM React reader on web, sharing verified Kotlin domain modules and contracts where they fit the browser. A narrower Compose browser surface can ship independently once it passes its own gates.
 
 ## Acceptance evidence by target
 
-| Check | Browser | Android | iOS |
-|---|---|---|---|
-| Build | Production browser artifact and service-worker fixtures | Debug and release-equivalent assembly, lint, existing app install/update | Simulator compile and run plus device build/run when available |
-| Assistive technology | Keyboard and supported reader/browser combinations such as NVDA with Firefox and VoiceOver with Safari | TalkBack with real device/emulator evidence, keyboard and switch navigation where supported | VoiceOver on iPhone, Full Keyboard Access and Dynamic Type |
-| Layout | 200% text and 200% browser zoom as separate cases, small and desktop widths, RTL | Font and display scaling, TalkBack target bounds, rotation, RTL | Dynamic Type and accessibility sizes, safe areas, landscape, RTL |
-| Persistence | Refresh, history, sign-in return, site upgrade and rollback | Prior signed build upgrade, process death, activity lifecycle, profile isolation | Prior build upgrade, termination, restore, profile isolation |
-| Offline | Stub or offline service worker, warm cache, unsupported startup path | Airplane-mode start and local import/open, reconnect while sync queued | Airplane-mode start and local import/open, reconnect while sync queued |
-| Performance | Baseline vs new startup, bytes delivered, navigation and panel scroll | Cold and warm start, peak memory with large chapters, jank and image reuse | Cold and warm start, peak memory with large chapters, jank and image reuse |
+| Check | Browser | Android |
+|---|---|---|
+| Build | Production browser artifact and service-worker fixtures | Debug and release-equivalent assembly, lint, existing app install/update |
+| Assistive technology | Keyboard and supported reader/browser combinations such as NVDA with Firefox and VoiceOver with Safari | TalkBack with real device/emulator evidence, keyboard and switch navigation where supported |
+| Layout | 200% text and 200% browser zoom as separate cases, small and desktop widths, RTL | Font and display scaling, TalkBack target bounds, rotation, RTL |
+| Persistence | Refresh, history, sign-in return, site upgrade and rollback | Prior signed build upgrade, process death, activity lifecycle, profile isolation |
+| Offline | Stub or offline service worker, warm cache, unsupported startup path | Airplane-mode start and local import/open, reconnect while sync queued |
+| Performance | Baseline vs new startup, bytes delivered, navigation and panel scroll | Cold and warm start, peak memory with large chapters, jank and image reuse |
 
 Before the pilot, record baseline timings and device/browser versions for startup, first readable panel, image scroll, large archive import and memory pressure. Agree on measurable regression budgets for supported representative devices and network conditions, then compare repeatable runs. Also include release size, test fixture size, compile time and per-target implementation ownership in the evidence. Record participants, environment, revision and steps for manual accessibility checks without collecting reader data.
 
@@ -176,7 +168,7 @@ Migrate private import and file sharing, signed-in state and sync, retention and
 Release only under the repo's authorization and verification rules. Start with an internal build and a populated upgrade cohort. Enable each target independently. Use early user feedback and existing privacy controls. Track crashes, lost/unreadable storage, auth failures, missing permissions, blocked accessibility journeys, offline breakage and performance regressions. Trigger rollback when any previously supported critical journey fails, data compatibility breaks or agreed budgets are missed.
 
 - Web rollback switches or redeploys the supported reader and validates service-worker cache transitions, server route compatibility and content written by the preview.
-- Android and iOS may need a new higher-version recovery release. Rehearse recovery with the previous frontend retained behind a reversible selector or in a compatible forward release. Verify the recovery build can read every format the preview wrote.
+- Android may need a new higher-version recovery release. Rehearse recovery with the previous frontend retained behind a reversible selector or in a compatible forward release. Verify the recovery build can read every format the preview wrote.
 - Delay removing compatibility code until both the primary and recovery paths have evidence and the owner approves retirement. Keep backups and test that restoration grants access only to the correct reader.
 
 **Exit evidence.** The switched target meets the full parity and accessibility matrix, recovery is rehearsed, existing data round-trips, and authorization for production change is recorded.
@@ -193,7 +185,7 @@ Run applicable checks at the exact candidate revision. Update the ledger with pa
 | KanaPanel visual or native change | `npm run test:android`, `npm run store:pictures` and `npm run store:video` as specified by the repo. Preserve authorized fixtures and add equivalent Compose checks before switching. |
 | Reader-visible copy | `npm run menus` for current KanaPanel catalogs. Define a deterministic Compose message resource path from the same locale source, with placeholder/plural and missing-translation checks. |
 | Shima Sanpo change | `./.factory/verify.sh`. Run applicable `make test`, `make build` and isolated `make test-device` lanes with the required toolchain. Keep `SHA256SUMS` current for intended edits. |
-| Compose modules | Add documented Gradle common tests, platform/unit/UI checks and browser/simulator commands as part of the first slice. Publish logs for applicable matrix cells. |
+| Compose modules | Add documented Gradle common tests, platform/unit/UI checks and browser commands as part of the first slice. Publish logs for applicable matrix cells. |
 
 Keep an implementation record with:
 

@@ -67,7 +67,7 @@ The toolbar adds page and element details to each comment and saves comments in 
 empty in the toolbar settings to keep feedback local until you share it. The toolbar is available in the local reader
 during feedback sessions.
 
-## Android and iOS apps
+## Android app
 
 The store edition is built from this code with Capacitor. See [mobile/docs/BUILD.md](mobile/docs/BUILD.md) to build it and
 [mobile/docs/PLAY-STORE.md](mobile/docs/PLAY-STORE.md) for the Google Play release record.

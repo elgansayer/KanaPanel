@@ -22,12 +22,9 @@ const NativeLocalOcr = registerPlugin<LocalOcrPlugin>('LocalOcr');
 
 export function supportsNativeLocalOcr(language = ''): boolean {
   if (!Capacitor.isNativePlatform()) return false;
-  const platform = Capacitor.getPlatform();
-  if (platform !== 'ios' && platform !== 'android') return false;
+  if (Capacitor.getPlatform() !== 'android') return false;
   const code = language.toLowerCase().split('-')[0];
   if (!code) return false;
-  const ios = new Set(['ar', 'bn', 'de', 'en', 'es', 'fr', 'hi', 'it', 'ja', 'ko', 'pt', 'ru', 'th', 'vi', 'zh']);
-  if (platform === 'ios') return ios.has(code);
   const latin = new Set(['af', 'ca', 'cs', 'da', 'de', 'en', 'es', 'et', 'fi', 'fr', 'hr', 'hu', 'id', 'is', 'it', 'lt', 'lv', 'ms', 'nl', 'no', 'pl', 'pt', 'ro', 'sk', 'sl', 'sq', 'sv', 'sw', 'tl', 'tr', 'vi']);
   return latin.has(code) || ['ja', 'ko', 'zh', 'hi', 'mr', 'ne'].includes(code);
 }

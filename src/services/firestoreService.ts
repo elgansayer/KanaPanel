@@ -1850,7 +1850,7 @@ export async function publishCommunitySeriesAndChaptersAtomic(
   };
 }
 
-// --- 6. Permanent Account Cloud Data Deletion (Apple App Store Guideline 5.1.1(v)) ---
+// --- 6. Permanent Account Cloud Data Deletion (Google Play data deletion requirement) ---
 
 async function deleteCollectionInBatches(
   uid: string,

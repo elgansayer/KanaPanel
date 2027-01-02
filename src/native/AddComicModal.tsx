@@ -44,7 +44,6 @@ interface AddComicModalProps {
   onClose: () => void;
 }
 
-const MAY_NAME_WEBSITE = Capacitor.getPlatform() !== 'ios';
 const MAX_TOTAL_BYTES = 30 * 1024 * 1024;
 const fieldStyle = {
   backgroundColor: 'var(--reader-surface)',
@@ -441,7 +440,7 @@ export function AddComicModal({
               <p role="status" className="font-bold">{t('AI conversions left: {remaining}', { remaining })}</p>}
             {noneLeft && !activeCanRecover && <p role="status" data-testid="none-left" className="space-y-2 font-bold">
               <span className="block">{t('You have used your free AI conversions. We are not trying to make money, but we pay for the AI and the server each time a comic is converted. You can still add page images without AI.')}</span>
-              {MAY_NAME_WEBSITE && <span className="block">{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</span>}
+              <span className="block">{t('You can buy more on our website, {website}, and use them here with the same account.', { website: 'kanapanel.com' })}</span>
             </p>}
           </>}
         </fieldset>}

@@ -10,7 +10,6 @@ examples
 dev-dist
 data
 android
-ios
 mobile
 fastlane
 deploy

@@ -218,7 +218,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
                 </div>
               )}
 
-              {/* Permanent Account & Cloud Data Deletion (App Store Requirement 5.1.1(v)) */}
+              {/* Permanent Account & Cloud Data Deletion (Google Play data deletion requirement) */}
               {user && (
                 <div
                   className="rounded-2xl border p-4 space-y-3"

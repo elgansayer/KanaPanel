@@ -44,7 +44,7 @@ addresses. These options add no new data type.
 
 The web reader offers optional microphone practice for recording and listening back. Recordings stay in
 browser memory. The reader discards them on deletion, at the start of a new attempt, when the practice
-guide closes or when the tab is hidden. The Android and iOS apps have no microphone permission, and
+guide closes or when the tab is hidden. The Android app has no microphone permission, and
 the feature adds no Play data safety category.
 
 Opening a comic from the account can ask the server to cut its pages into panels. This sends the
@@ -99,7 +99,7 @@ text. Google lists them at <https://developers.google.com/ml-kit/android-data-di
 
 `com.google.mlkit:text-recognition` and its script models recognize comic text on-device. The page
 and recognized words are not sent to Google. Confirm the SDK's current diagnostics disclosure before
-publishing an Android build. Apple Vision performs the same task on-device on iOS.
+publishing an Android build.
 
 Smart mode has a separate unchecked option to send unclear OCR lines and up to two nearby clear lines
 from the same page as text to Google Gemini for correction. It does not send page images; image fallback
