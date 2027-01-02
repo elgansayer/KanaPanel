@@ -661,10 +661,12 @@ try {
   await shot(phone, 'first-time');
   await pressStart(phone);
   assert.equal(geminiKeys.length, 0, 'the automatic cut must not use AI');
-  await phone.getByTestId('split-chapter-panels-btn').getByText('Read missing text').waitFor();
+  assert.equal(await phone.getByTestId('split-chapter-panels-btn').count(), 0, 'missing text is in the menu, not above the comic');
+  await phone.getByTestId('panel-lab-menu-btn').tap();
+  await phone.getByTestId('panel-lab-cut').getByText('Read missing text').waitFor();
   await shot(phone, 'cut-by-itself');
   step('pages are cut into panels as soon as the chapter opens');
-  await phone.getByTestId('split-chapter-panels-btn').click();
+  await phone.getByTestId('panel-lab-cut').tap();
   await phone.getByTestId('conversion-progress').getByRole('progressbar', { name: 'Pages read' })
     .and(phone.locator('[aria-valuemax="2"][aria-valuenow="0"]')).waitFor();
   await shot(phone, 'progress');
@@ -1328,7 +1330,11 @@ try {
   await phone.getByTestId('reader-mode-switch').click();
   await counter(phone, '1 / 8');
   await phone.getByTestId('panel-bubble-hotspot-1-1').waitFor();
-  assert.equal(await phone.getByTestId('split-chapter-panels-btn').count(), 0, 'the text that was read is still there');
+  await phone.getByTestId('panel-lab-menu-btn').click();
+  await phone.getByTestId('panel-lab-menu').waitFor();
+  assert.equal(await phone.getByTestId('panel-lab-cut').count(), 0, 'the text that was read is still there');
+  await phone.keyboard.press('Escape');
+  await phone.getByTestId('panel-lab-menu').waitFor({ state: 'detached' });
   // A comic saved only on the device is cut there
   const onDevice = await phone.evaluate(async (slug) => {
     const { cutDeviceChapter } = await import('/src/native/cutPages.ts');
