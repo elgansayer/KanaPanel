@@ -3853,8 +3853,107 @@ export default function App() {
     [allSeries, fetchLibrary]
   );
 
+  const handleReprocessUploadedSeries = useCallback(
+    async (series: SeriesEntry) => {
+      const slug = series.series_slug;
+      const timerKey = `upload-reprocess:${slug}`;
+      const authHeaders = await getFirebaseAuthHeaders();
+      const res = await fetch(resolveApiUrl('/api/series/reprocess-upload'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
+        body: JSON.stringify({ seriesSlug: slug, manifestUrl: series.manifest_url }),
+      });
+      const initial = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        const errMsg = initial.error || msg('The comic could not be converted.');
+        if (res.status === 401 || res.status === 402 || res.status === 429) {
+          setActionNotice({ message: errMsg, requiresAuth: res.status === 401 });
+        }
+        setReprocessingSeriesSlug(null);
+        return;
+      }
+      if (pollTimersRef.current[timerKey]) window.clearInterval(pollTimersRef.current[timerKey]);
+      let failures = 0;
+      const poll = async () => {
+        try {
+          const statusRes = await fetch(
+            resolveApiUrl(`/api/series/reprocess-upload-status?seriesSlug=${encodeURIComponent(slug)}`),
+            { cache: 'no-store', headers: await getFirebaseAuthHeaders() }
+          );
+          if (!statusRes.ok) throw new Error(`No answer (${statusRes.status})`);
+          failures = 0;
+          const status = (await statusRes.json()) as {
+            status: 'idle' | 'running' | 'completed' | 'error';
+            error?: string;
+          };
+          if (status.status === 'running' || status.status === 'idle') return;
+          window.clearInterval(pollTimersRef.current[timerKey]);
+          delete pollTimersRef.current[timerKey];
+          setReprocessingSeriesSlug(null);
+          if (status.status === 'completed' && user && profileReady) {
+            try {
+              const manifestRes = await fetchComicFile(resolveApiUrl(series.manifest_url), series.manifest_url, 'no-cache');
+              if (manifestRes.ok) {
+                const fresh = (await manifestRes.json()) as SeriesManifest;
+                const refreshed = [];
+                for (const summary of fresh.chapters || []) {
+                  const url = chapterFetchUrl(slug, summary);
+                  if (!url) continue;
+                  const chapterRes = await fetchComicFile(url, summary.data_url, 'no-cache');
+                  if (!chapterRes.ok) continue;
+                  const chapter = (await chapterRes.json()) as ChapterData;
+                  cloudChapterPanelsCacheRef.current.delete(`${slug}::${summary.chapter_id}`);
+                  refreshed.push({
+                    chapter_id: chapter.chapter_id,
+                    chapter_number: chapter.chapter_number,
+                    title: chapter.title,
+                    title_kana: chapter.title_kana,
+                    panel_count: chapter.panels.length,
+                    data_url: summary.data_url,
+                    source_uri: chapter.source_uri,
+                    has_spaced_kana: chapter.panels.some((panel) => panel.dialogues.length > 0),
+                    fullPanels: chapter.panels,
+                  });
+                }
+                if (refreshed.length > 0) {
+                  const updated = await publishUserSeriesAndChaptersAtomic(user.uid, series, refreshed);
+                  setCloudSeries((prev) => [...prev.filter((item) => item.series_slug !== slug), updated]);
+                }
+              }
+            } catch {
+              // The server files are already updated; opening the comic will read them.
+            }
+          }
+          await clearSeriesCaches(slug, activeProfileId);
+          if (status.status === 'error') {
+            setActionNotice({ message: status.error || msg('The comic could not be converted.') });
+          } else {
+            setActionNotice({ message: t('{title} is converted.', { title: series.english_title }) });
+          }
+          setLibraryVisit((n) => n + 1);
+          void fetchLibrary();
+        } catch {
+          failures += 1;
+          if (failures < 20) return;
+          window.clearInterval(pollTimersRef.current[timerKey]);
+          delete pollTimersRef.current[timerKey];
+          setReprocessingSeriesSlug(null);
+          setActionNotice({ message: t('The connection to KanaPanel was lost. Please try again.') });
+        }
+      };
+      pollTimersRef.current[timerKey] = window.setInterval(() => void poll(), 2000);
+      void poll();
+    },
+    [activeProfileId, fetchLibrary, user, profileReady]
+  );
+
   const handleReprocessSeries = useCallback(
     async (series: SeriesEntry) => {
+      if (series.source_type === 'uploaded' && series.manifest_url.startsWith('/data/uploads/')) {
+        setReprocessingSeriesSlug(series.series_slug);
+        await handleReprocessUploadedSeries(series);
+        return;
+      }
       if (!isAdmin) {
         await handleAutoScrapeSeries(series);
         return;
@@ -3862,7 +3961,7 @@ export default function App() {
       setReprocessingSeriesSlug(series.series_slug);
       await handleConvertAllCloud(true, [series], true);
     },
-    [isAdmin, handleAutoScrapeSeries, handleConvertAllCloud]
+    [isAdmin, handleAutoScrapeSeries, handleConvertAllCloud, handleReprocessUploadedSeries]
   );
 
   /** Saves a chapter to the signed-in account so other devices get it. Returns false if that failed. */
