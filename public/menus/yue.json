@@ -1523,5 +1523,7 @@
  "Build a reading habit": "養成閱讀習慣",
  "Offline dictionaries": "離線字典",
  "No dictionaries downloaded.": "未下載任何字典。",
- "Acknowledgements": "來源同鳴謝"
+ "Acknowledgements": "來源同鳴謝",
+ "Reprocess": "重試",
+ "Reprocessing...": "轉換緊..."
 }

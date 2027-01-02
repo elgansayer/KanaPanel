@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Irakurketa-ohitura bat eraiki",
  "Offline dictionaries": "Lineaz kanpoko hiztegiak",
  "No dictionaries downloaded.": "Ez da hiztegirik deskargatu.",
- "Acknowledgements": "Eskerrak eta iturriak"
+ "Acknowledgements": "Eskerrak eta iturriak",
+ "Reprocess": "Saiatu berriro",
+ "Reprocessing...": "Bihurtzen..."
 }

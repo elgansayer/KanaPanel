@@ -1583,5 +1583,7 @@
  "Build a reading habit": "Adeiladu arfer darllen",
  "Offline dictionaries": "Geiriaduron all-lein",
  "No dictionaries downloaded.": "Dim geiriaduron wedi’u lawrlwytho.",
- "Acknowledgements": "Cydnabyddiaethau"
+ "Acknowledgements": "Cydnabyddiaethau",
+ "Reprocess": "Rhowch gynnig arall arni",
+ "Reprocessing...": "Wrthi'n trosi..."
 }

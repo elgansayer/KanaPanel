@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Kukhazikitsa zochita zowerenga",
  "Offline dictionaries": "Matanthauziramawu osafuna intaneti",
  "No dictionaries downloaded.": "Palibe mtanthauziramawu umene watsitsidwa.",
- "Acknowledgements": "Othandiza ndi magwero"
+ "Acknowledgements": "Othandiza ndi magwero",
+ "Reprocess": "Yesaninso",
+ "Reprocessing...": "Kusandutsa..."
 }

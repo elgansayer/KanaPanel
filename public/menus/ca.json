@@ -1539,5 +1539,7 @@
  "Build a reading habit": "Construïu un hàbit de lectura",
  "Offline dictionaries": "Diccionaris sense connexió",
  "No dictionaries downloaded.": "No hi ha cap diccionari baixat.",
- "Acknowledgements": "Agraïments"
+ "Acknowledgements": "Agraïments",
+ "Reprocess": "Reintenta-ho",
+ "Reprocessing...": "S'està convertint..."
 }

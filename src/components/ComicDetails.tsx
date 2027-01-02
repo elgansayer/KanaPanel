@@ -25,6 +25,9 @@ interface ComicDetailsProps {
   onContinue?: () => void;
   /** Absent when the comic does not come from a publisher's site. */
   onFindChapters?: () => void;
+  /** Runs the publisher scrape and conversion pipeline again for this comic. */
+  onReprocess?: () => void;
+  reprocessing?: boolean;
   /** Absent when the comic is not the reader's to delete. */
   onDelete?: () => Promise<void>;
   onReport?: () => void;
@@ -42,6 +45,8 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
   onSelectSeries,
   onContinue,
   onFindChapters,
+  onReprocess,
+  reprocessing = false,
   onDelete,
   onReport,
 }) => {
@@ -192,6 +197,17 @@ export const ComicDetails: React.FC<ComicDetailsProps> = ({
               onClose();
             },
             findingChapters
+          )}
+        {onReprocess &&
+          action(
+            RefreshCw,
+            reprocessing ? t('Reprocessing...') : t('Reprocess'),
+            `reprocess-comic-btn-${slug}`,
+            () => {
+              onReprocess();
+              onClose();
+            },
+            reprocessing
           )}
         {onReport && action(Flag, t('Report'), `report-community-btn-${slug}`, onReport)}
         {onDelete && !confirming && action(Trash2, t('Delete comic'), `delete-comic-btn-${slug}`, () => setConfirming(true))}

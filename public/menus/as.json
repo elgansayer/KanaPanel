@@ -1535,5 +1535,7 @@
  "Build a reading habit": "পঢ়াৰ অভ্যাস গঢ়ি তোলক",
  "Offline dictionaries": "অফলাইন অভিধান",
  "No dictionaries downloaded.": "কোনো অভিধান ডাউনল’ড কৰা হোৱা নাই।",
- "Acknowledgements": "কৃতিত্ব"
+ "Acknowledgements": "কৃতিত্ব",
+ "Reprocess": "পুনৰ চেষ্টা কৰক",
+ "Reprocessing...": "ৰূপান্তৰ কৰা হৈছে..."
 }

@@ -1535,5 +1535,7 @@
  "Build a reading habit": "የመጽሐፍ ማንበብ ልምድ",
  "Offline dictionaries": "ከመስመር ውጭ መዝገበ ቃላት",
  "No dictionaries downloaded.": "ምንም መዝገበ ቃላት አልወረደም።",
- "Acknowledgements": "ምስጋና"
+ "Acknowledgements": "ምስጋና",
+ "Reprocess": "እንደገና ሞክር",
+ "Reprocessing...": "በመቀየር ላይ..."
 }

@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Bygg en läsvanor",
  "Offline dictionaries": "Offlineordböcker",
  "No dictionaries downloaded.": "Inga ordböcker har hämtats.",
- "Acknowledgements": "Medverkande och källor"
+ "Acknowledgements": "Medverkande och källor",
+ "Reprocess": "Försök igen",
+ "Reprocessing...": "Konverterar..."
 }

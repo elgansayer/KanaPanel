@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Construír un hábito de lectura",
  "Offline dictionaries": "Dicionarios sen conexión",
  "No dictionaries downloaded.": "Non hai dicionarios descargados.",
- "Acknowledgements": "Agradecementos"
+ "Acknowledgements": "Agradecementos",
+ "Reprocess": "Tentar de novo",
+ "Reprocessing...": "Convertendo..."
 }

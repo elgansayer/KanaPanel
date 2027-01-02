@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Окуу адатын түзүү",
  "Offline dictionaries": "Офлайн сөздүктөр",
  "No dictionaries downloaded.": "Эч бир сөздүк жүктөлгөн жок.",
- "Acknowledgements": "Авторлор жана булактар"
+ "Acknowledgements": "Авторлор жана булактар",
+ "Reprocess": "Кайра аракет кылуу",
+ "Reprocessing...": "Иштетилүүдө..."
 }

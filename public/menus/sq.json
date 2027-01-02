@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Ndërto një zakon leximi",
  "Offline dictionaries": "Fjalorë pa internet",
  "No dictionaries downloaded.": "Nuk është shkarkuar asnjë fjalor.",
- "Acknowledgements": "Autorët dhe burimet"
+ "Acknowledgements": "Autorët dhe burimet",
+ "Reprocess": "Provo përsëri",
+ "Reprocessing...": "Po konvertohet..."
 }

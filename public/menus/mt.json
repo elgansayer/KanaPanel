@@ -1571,5 +1571,7 @@
  "Build a reading habit": "Ibni drawwa tal-qari",
  "Offline dictionaries": "Dizzjunarji offline",
  "No dictionaries downloaded.": "Ma tniżżel l-ebda dizzjunarju.",
- "Acknowledgements": "Sorsi u kontributuri"
+ "Acknowledgements": "Sorsi u kontributuri",
+ "Reprocess": "Erġa' pprova",
+ "Reprocessing...": "Qed jikkonverti..."
 }

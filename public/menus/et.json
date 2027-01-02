@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Lugemisharjumuse loomine",
  "Offline dictionaries": "Võrguühenduseta sõnastikud",
  "No dictionaries downloaded.": "Ühtegi sõnastikku pole alla laaditud.",
- "Acknowledgements": "Autorid ja allikad"
+ "Acknowledgements": "Autorid ja allikad",
+ "Reprocess": "Proovi uuesti",
+ "Reprocessing...": "Teisendamine..."
 }

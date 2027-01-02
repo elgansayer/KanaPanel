@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Byggja lestur venja",
  "Offline dictionaries": "Orðabækur án nettengingar",
  "No dictionaries downloaded.": "Engar orðabækur sóttar.",
- "Acknowledgements": "Höfundar og heimildir"
+ "Acknowledgements": "Höfundar og heimildir",
+ "Reprocess": "Reyna aftur",
+ "Reprocessing...": "Umbreyti..."
 }

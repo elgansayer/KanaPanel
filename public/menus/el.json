@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Δημιουργήστε μια συνήθεια ανάγνωσης",
  "Offline dictionaries": "Λεξικά εκτός σύνδεσης",
  "No dictionaries downloaded.": "Δεν έχει γίνει λήψη λεξικών.",
- "Acknowledgements": "Συντελεστές και πηγές"
+ "Acknowledgements": "Συντελεστές και πηγές",
+ "Reprocess": "Δοκιμάστε ξανά",
+ "Reprocessing...": "Μετατροπή..."
 }

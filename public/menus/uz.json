@@ -1535,5 +1535,7 @@
  "Build a reading habit": "O‘qish odatini shakllantirish",
  "Offline dictionaries": "Oflayn lugʻatlar",
  "No dictionaries downloaded.": "Hech qanday lugʻat yuklab olinmagan.",
- "Acknowledgements": "Mualliflar va manbalar"
+ "Acknowledgements": "Mualliflar va manbalar",
+ "Reprocess": "Qayta urinish",
+ "Reprocessing...": "Tahlil qilinmoqda..."
 }

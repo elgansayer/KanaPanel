@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Konstrui leĝaron",
  "Offline dictionaries": "Eksterretaj vortaroj",
  "No dictionaries downloaded.": "Neniu vortaro estas elŝutita.",
- "Acknowledgements": "Atribuoj"
+ "Acknowledgements": "Atribuoj",
+ "Reprocess": "Reprovi",
+ "Reprocessing...": "Konvertado..."
 }

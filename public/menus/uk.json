@@ -1559,5 +1559,7 @@
  "Build a reading habit": "Зробити звичкою читання",
  "Offline dictionaries": "Офлайн-словники",
  "No dictionaries downloaded.": "Немає завантажених словників.",
- "Acknowledgements": "Автори й джерела"
+ "Acknowledgements": "Автори й джерела",
+ "Reprocess": "Спробувати знову",
+ "Reprocessing...": "Перетворення..."
 }

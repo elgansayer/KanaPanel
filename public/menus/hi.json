@@ -1535,5 +1535,7 @@
  "Build a reading habit": "पढ़ने की आदत बनाये",
  "Offline dictionaries": "ऑफ़लाइन शब्दकोश",
  "No dictionaries downloaded.": "कोई शब्दकोश डाउनलोड नहीं किया गया है।",
- "Acknowledgements": "श्रेय"
+ "Acknowledgements": "श्रेय",
+ "Reprocess": "दोबारा कोशिश करें",
+ "Reprocessing...": "कन्वर्ज़न जारी है..."
 }

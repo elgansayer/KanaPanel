@@ -1535,5 +1535,7 @@
  "Build a reading habit": "E-ba le litakatso tsa ho bala",
  "Offline dictionaries": "Dipukuntshu tse sebetsang ntle le inthanete",
  "No dictionaries downloaded.": "Ha ho pukuntshu e jarolotsweng.",
- "Acknowledgements": "Ba thusitseng le mehloli"
+ "Acknowledgements": "Ba thusitseng le mehloli",
+ "Reprocess": "Leka hape",
+ "Reprocessing...": "E a fetola..."
 }

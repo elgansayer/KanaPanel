@@ -1523,5 +1523,7 @@
  "Build a reading habit": "읽기 습관 들이기",
  "Offline dictionaries": "오프라인 사전",
  "No dictionaries downloaded.": "다운로드한 사전이 없습니다.",
- "Acknowledgements": "출처 및 기여자"
+ "Acknowledgements": "출처 및 기여자",
+ "Reprocess": "다시 시도",
+ "Reprocessing...": "변환 중..."
 }

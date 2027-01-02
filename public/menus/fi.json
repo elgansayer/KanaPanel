@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Luo lukemistapa",
  "Offline dictionaries": "Offline-sanakirjat",
  "No dictionaries downloaded.": "Sanakirjoja ei ole ladattu.",
- "Acknowledgements": "Tekijät ja lähteet"
+ "Acknowledgements": "Tekijät ja lähteet",
+ "Reprocess": "Yritä uudelleen",
+ "Reprocessing...": "Muunnetaan..."
 }

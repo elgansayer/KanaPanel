@@ -1523,5 +1523,7 @@
  "Build a reading habit": "Membuat kebiasaan membaca",
  "Offline dictionaries": "Kamus luring",
  "No dictionaries downloaded.": "Belum ada kamus yang diunduh.",
- "Acknowledgements": "Sumber dan kontributor"
+ "Acknowledgements": "Sumber dan kontributor",
+ "Reprocess": "Coba lagi",
+ "Reprocessing...": "Mengonversi..."
 }

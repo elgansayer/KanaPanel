@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Építsd ki az olvasási szokást",
  "Offline dictionaries": "Offline szótárak",
  "No dictionaries downloaded.": "Nincs letöltött szótár.",
- "Acknowledgements": "Közreműködők és források"
+ "Acknowledgements": "Közreműködők és források",
+ "Reprocess": "Újra",
+ "Reprocessing...": "Átalakítás..."
 }

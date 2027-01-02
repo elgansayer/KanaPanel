@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Ստեղծել կարդալու սովորություն",
  "Offline dictionaries": "Անցանց բառարաններ",
  "No dictionaries downloaded.": "Ոչ մի բառարան ներբեռնված չէ։",
- "Acknowledgements": "Հեղինակներ և աղբյուրներ"
+ "Acknowledgements": "Հեղինակներ և աղբյուրներ",
+ "Reprocess": "Կրկնել",
+ "Reprocessing...": "Վերափոխում..."
 }

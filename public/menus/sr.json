@@ -1547,5 +1547,7 @@
  "Build a reading habit": "Изгради навику читања",
  "Offline dictionaries": "Речници ван мреже",
  "No dictionaries downloaded.": "Нема преузетих речника.",
- "Acknowledgements": "Аутори и извори"
+ "Acknowledgements": "Аутори и извори",
+ "Reprocess": "Покушај поново",
+ "Reprocessing...": "Обрада у току..."
 }

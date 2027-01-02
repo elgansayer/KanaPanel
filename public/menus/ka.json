@@ -1535,5 +1535,7 @@
  "Build a reading habit": "თმაირვ ჲფთრვლჟკთ ნაგთკ.",
  "Offline dictionaries": "ოფლაინ ლექსიკონები",
  "No dictionaries downloaded.": "არცერთი ლექსიკონი არ ჩამოტვირთულა.",
- "Acknowledgements": "ავტორები და წყაროები"
+ "Acknowledgements": "ავტორები და წყაროები",
+ "Reprocess": "ხელახლა ცდა",
+ "Reprocessing...": "კონვერტაცია მიმდინარეობს..."
 }

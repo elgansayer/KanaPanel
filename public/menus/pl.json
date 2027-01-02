@@ -1559,5 +1559,7 @@
  "Build a reading habit": "Zbuduj nawyk czytania",
  "Offline dictionaries": "Słowniki offline",
  "No dictionaries downloaded.": "Brak pobranych słowników.",
- "Acknowledgements": "Autorzy i źródła"
+ "Acknowledgements": "Autorzy i źródła",
+ "Reprocess": "Spróbuj ponownie",
+ "Reprocessing...": "Przetwarzanie..."
 }

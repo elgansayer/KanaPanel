@@ -1535,5 +1535,7 @@
  "Build a reading habit": "Bygg en lesevane",
  "Offline dictionaries": "Frakoblede ordbøker",
  "No dictionaries downloaded.": "Ingen ordbøker er lastet ned.",
- "Acknowledgements": "Bidragsytere og kilder"
+ "Acknowledgements": "Bidragsytere og kilder",
+ "Reprocess": "Prøv igjen",
+ "Reprocessing...": "Konverterer..."
 }
