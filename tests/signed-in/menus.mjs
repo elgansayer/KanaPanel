@@ -1,6 +1,6 @@
 // Opens every screen with the menus in other languages and with 200% text, and shows comics in other letters. Run with `npm run test:signed-in menus`,
 // or in other languages with `MENUS=de,ta npm run test:signed-in menus`.
-import { showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -148,7 +148,8 @@ async function walk(language) {
     delete unboxed.bbox;
     delete unboxed.page_bbox;
     await tab.route(`**${path}`, (route) => route.fulfill({ json: localChapter }));
-    await tab.getByTestId('comic-filter-toggle').click();
+    await openComicFilters(tab);
+    await look('comic-filters');
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
     await showFreeComics(tab);
@@ -199,8 +200,10 @@ async function walk(language) {
   await close();
 
   // --- A comic, as whole pages and panel by panel ---
+  await openComicFilters(tab);
   await tab.getByTestId('comic-language-picker').selectOption('*');
   await tab.getByTestId('comic-language-picker').selectOption('ja');
+  await closeComicFilters(tab);
   const chapterPath = '/gallery/free-lost-hat-ja/chapter.json';
   const longChapter = JSON.parse(fs.readFileSync(`public${chapterPath}`, 'utf8'));
   const longTitle = '長い章の題名'.repeat(16);
@@ -504,7 +507,7 @@ async function changeLetters() {
     ['ar', ['أوه، إنها تمطر.', 'rtl'], { latin: ['uh, innaha tumtir.', 'ar-Latn'] }],
   ]) {
     await tab.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
-    await tab.getByTestId('comic-filter-toggle').click();
+    await openComicFilters(tab);
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(comic);
     await openGalleryComic(tab, `free-rainy-day-cat-${comic.toLowerCase()}`);
@@ -633,7 +636,7 @@ async function changeLetters() {
   await synced.getByTestId('gate-sign-in').click({ timeout: 60_000 });
   for (let visit = 0; visit < 2; visit++) {
     if (visit > 0) await synced.goto(`${site}/app/comics`, { waitUntil: 'domcontentloaded' });
-    await synced.getByTestId('comic-filter-toggle').click();
+    await openComicFilters(synced);
     await synced.getByTestId('comic-language-picker').selectOption('*');
     await synced.getByTestId('comic-language-picker').selectOption('ko');
     await showFreeComics(synced);

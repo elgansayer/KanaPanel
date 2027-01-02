@@ -1,5 +1,5 @@
 // Discovery, vocabulary and advanced filters work with real bundled comics and a private reader account.
-import { showFreeComics } from './freeComics.mjs';
+import { closeComicFilters, openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -21,13 +21,15 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/
 
 async function openLibrary(tab) {
   await tab.goto(site + '/app/comics');
-  const recommendations = tab.getByTestId('library-recommendations');
-  await recommendations.waitFor({ state: 'attached' });
-  assert.equal(await recommendations.isVisible(), false, 'discovery tools stay closed on the library');
-  await tab.getByTestId('comic-filter-toggle').click();
+  for (const id of ['library-recommendations', 'library-reading-level', 'library-vocabulary']) {
+    assert.equal(await tab.getByTestId(id).count(), 0, id + ' is removed from the library');
+  }
+  await openComicFilters(tab);
   const messages = await tab.evaluate(() => fetch('/menus/' + document.documentElement.lang + '.json').then(response => response.json()));
   await tab.getByText(messages['Advanced search'], { exact: true }).press('Enter');
-  await recommendations.waitFor();
+  for (const id of ['library-recommendations', 'library-reading-level', 'library-vocabulary']) {
+    assert.equal(await tab.getByTestId(id).count(), 0, id + ' stays absent inside advanced search');
+  }
   await tab.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
 }
 
@@ -96,16 +98,11 @@ async function verify(language, dir) {
   assert.equal(await tab.locator('html').getAttribute('data-theme'), 'light-hc', 'setup theme survives reload and account hydration');
   assert.equal(await tab.locator('html').getAttribute('dir'), dir);
 
-  const recommendations = tab.getByTestId('library-recommendations');
-  await recommendations.getByText(messages['Recommended for you'], { exact: true }).press('Enter');
-  await recommendations.getByRole('button').first().waitFor();
-  const level = tab.getByTestId('library-reading-level');
-  await level.getByText(messages['Reading level and next reads'], { exact: true }).press('Enter');
-  await level.getByRole('button').first().waitFor();
-
   assert.equal(await tab.getByTestId('free-comics').count(), 0);
   await showFreeComics(tab);
+  await openComicFilters(tab);
   await tab.getByTestId('advanced-comic-difficulty').selectOption('beginner');
+  await closeComicFilters(tab);
   const card = tab.getByTestId('gallery-card-free-hello-cat-' + language);
   await card.waitFor();
   assert.equal(await card.locator('..').getAttribute('data-layout'), 'list');
@@ -113,9 +110,11 @@ async function verify(language, dir) {
     const id = localStorage.getItem('kanapanel.active_profile.v1');
     return JSON.parse(localStorage.getItem('kanapanel.study_plan.v1::' + id));
   }), { level: 'beginner', goal: 'habit', minutes: 15 });
+  await openComicFilters(tab);
   await tab.getByTestId('advanced-comic-format').selectOption('webtoon');
-  await tab.getByText(messages['No comics found.'], { exact: true }).waitFor();
-  await tab.getByRole('button', { name: messages['Remove tag {tag}'].replace('{tag}', messages.Webtoon) }).click();
+  await tab.getByTestId('comic-filter-sheet').getByText(messages['No comics found.'], { exact: true }).waitFor();
+  await tab.getByTestId('comic-filter-sheet').getByRole('button', { name: messages['Remove tag {tag}'].replace('{tag}', messages.Webtoon) }).click();
+  await closeComicFilters(tab);
   await card.getByRole('button').last().click();
   const details = tab.getByTestId('comic-details');
   await details.getByText(messages['Similar comics'], { exact: true }).press('Enter');
@@ -157,40 +156,8 @@ async function verify(language, dir) {
   await tab.setViewportSize({ width: 1200, height: 800 });
   await sidebar.waitFor({ state: 'hidden' });
   await tab.setViewportSize({ width: 390, height: 844 });
-  await tab.waitForFunction((code) => new Promise((resolve) => {
-    const open = indexedDB.open('kanapanel-cache-v1');
-    open.onerror = () => resolve(false);
-    open.onsuccess = () => {
-      const db = open.result;
-      const request = db.transaction('chapters', 'readonly').objectStore('chapters').getAllKeys();
-      request.onsuccess = () => {
-        db.close();
-        resolve(request.result.some((key) => String(key).includes('::free-hello-cat-' + code + '::')));
-      };
-      request.onerror = () => resolve(false);
-    };
-  }), language);
-  await openLibrary(tab);
-
-  const vocabulary = tab.getByTestId('library-vocabulary');
-  const summary = vocabulary.getByText(messages['Vocabulary across comics'], { exact: true });
-  await summary.press('Enter');
-  const first = vocabulary.getByRole('listitem').first();
-  const languagePicker = vocabulary.getByRole('combobox').first();
-  await languagePicker.selectOption(language);
-  await first.waitFor();
-  const term = await first.locator('bdi').innerText();
-  assert.equal(await first.locator('bdi').getAttribute('lang'), language);
-  await first.getByRole('combobox').selectOption('learned');
-  assert.equal(await first.getByRole('combobox').inputValue(), 'learned');
-  assert.equal(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, language + ' fits at 200%');
-  await openLibrary(tab);
-  await summary.press('Enter');
-  await languagePicker.selectOption(language);
-  await vocabulary.getByRole('searchbox').fill(term);
-  await vocabulary.getByRole('listitem').filter({ has: tab.getByText(term, { exact: true }) }).getByRole('combobox').locator('option:checked[value=learned]').waitFor({ state: 'attached' });
   await context.close();
-  console.log('ok - ' + language + ' discovery, advanced filters, similar comics, private study marks and 200% layout');
+  console.log('ok - ' + language + ' discovery removed, advanced filters, similar comics and 200% layout');
 }
 
 try {
@@ -203,10 +170,6 @@ try {
   await verify('ar', 'rtl');
 } catch (error) {
   console.error(serverLog.slice(-2000));
-  for (const context of browser.contexts()) for (const tab of context.pages()) {
-    const section = tab.getByTestId('library-vocabulary');
-    if (await section.count()) console.error(tab.url(), await section.innerText());
-  }
   throw error;
 } finally {
   await browser.close();

@@ -33,9 +33,9 @@ export function LibraryEditionHistory({ groups, compatible, onOpen, onSetPreferr
     }
   };
 
-  return <details className="rounded-2xl border p-3 space-y-3" data-testid="library-edition-history"
-      style={{ borderColor: 'var(--reader-border)' }}>
-    <summary className="min-h-12 p-2 font-bold cursor-pointer">{t('Earlier versions')}</summary>
+  return <details className="rounded-2xl border p-3 sm:p-4 space-y-3" data-testid="library-edition-history"
+      style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+    <summary className="disclosure-summary min-h-12 p-1 font-bold cursor-pointer">{t('Earlier versions')}</summary>
     {failed && <p role="alert">{t('The current version could not be changed. Please try again.')}</p>}
     <ul className="space-y-4">
       {compatible.map((comic) => <li key={comic.series_slug} className="space-y-2">

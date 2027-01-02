@@ -1,7 +1,7 @@
 // Read-only observations of chapter-end navigation: focus, right-to-left reading, a missing
 // next chapter, offline, and a single-chapter gallery comic. It changes no reader behaviour.
 // Run with `npm run test:signed-in chapterEnd`.
-import { showFreeComics } from './freeComics.mjs';
+import { openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -491,9 +491,8 @@ try {
     const { context, tab } = await newPage('gallery');
     await signInAndOpen(tab);
     await tab.goto(`${site}/app/comics`);
+    await openComicFilters(tab);
     const picker = tab.getByTestId('comic-language-picker');
-    await picker.waitFor({ state: 'attached' });
-    if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
     if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
     await picker.selectOption('ja');
     await tab.getByRole('searchbox', { name: 'Search comics by title, author or publisher' }).fill('Where Is My Hat?');

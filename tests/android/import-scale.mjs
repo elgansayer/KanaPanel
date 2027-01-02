@@ -265,7 +265,11 @@ exec "$SCALE_SDK/emulator/emulator" "$@" -memory 2048 -cores 2 -qemu -m 2048
     console.log({ persisted });
     assert.equal(persisted, count);
     await chooseComicLanguage(reopened);
+    await reopened.getByTestId('comic-filter-toggle').click();
+    await reopened.getByTestId('comic-filter-sheet').waitFor();
     await reopened.getByLabel('Search comics by title, author or publisher').fill(fixtureTitle(0));
+    await reopened.getByTestId('comic-filter-done').click();
+    await reopened.getByTestId('comic-filter-sheet').waitFor({ state: 'detached' });
     await reopened.getByText(fixtureTitle(0), { exact: true }).first().waitFor();
     phone.picture(path.join(evidence, 'reopened-library.png'));
     assert.ok(peak.appKiB && peak.webviewKiB, 'Missing PSS measurements');

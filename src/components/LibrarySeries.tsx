@@ -26,13 +26,13 @@ function SeriesShelf({ group, onOpen, render }: {
 }) {
   const [open, setOpen] = useState(false);
   const cover = group.entries.map(({ series }) => seriesCover(series)).find(Boolean);
-  return <details onToggle={(event) => setOpen(event.currentTarget.open)} className="rounded-2xl border p-3 space-y-3" style={{ borderColor: 'var(--reader-border)' }}>
-    <summary className="cursor-pointer min-h-12 p-2">
-      <span className="inline-flex max-w-[calc(100%-2.5rem)] align-middle items-center flex-wrap gap-3">
-        {cover && <ComicImage src={cover} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-14 h-20 rounded-lg object-contain" />}
+  return <details onToggle={(event) => setOpen(event.currentTarget.open)} className="rounded-2xl border p-3 sm:p-4 space-y-3" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}>
+    <summary className="disclosure-summary cursor-pointer min-h-12 p-1">
+      <span className="inline-flex min-w-0 flex-1 align-middle items-center flex-wrap gap-3">
+        {cover && <ComicImage src={cover} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-14 h-20 rounded-lg border object-contain" style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-panel-bg)' }} />}
         <span className="min-w-0">
           <bdi className="block text-lg font-bold wrap-anywhere">{group.title}</bdi>
-          <span>{plural(group.entries.length, '{count} comic', '{count} comics')}</span>
+          <span className="text-sm" style={{ color: 'var(--reader-text-muted)' }}>{plural(group.entries.length, '{count} comic', '{count} comics')}</span>
         </span>
       </span>
     </summary>

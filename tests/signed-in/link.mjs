@@ -97,11 +97,13 @@ async function addLink(tab, episode) {
   await tab.getByLabel('Chapter link').press('Enter');
 }
 async function showAllComicLanguages(tab) {
+  await tab.getByTestId('comic-filter-toggle').click();
+  const sheet = tab.getByTestId('comic-filter-sheet');
+  await sheet.waitFor();
   const picker = tab.getByTestId('comic-language-picker');
-  const toggle = tab.getByTestId('comic-filter-toggle');
-  await picker.or(toggle).filter({ visible: true }).first().waitFor();
-  if (!await picker.isVisible()) await toggle.click();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
+  await tab.getByTestId('comic-filter-done').click();
+  await sheet.waitFor({ state: 'detached' });
 }
 
 const progressOfSix = (tab) => tab.getByTestId('conversion-progress')
@@ -275,11 +277,19 @@ try {
   await app.reload();
   await app.getByRole('button', { name: 'My comics' }).last().click();
   await showAllComicLanguages(app);
+  await app.getByTestId('comic-filter-toggle').click();
+  await app.getByTestId('comic-filter-sheet').waitFor();
   const tags = app.getByTestId('comic-tag-picker');
   await tags.selectOption('funny');
+  await app.getByTestId('comic-filter-done').click();
+  await app.getByTestId('comic-filter-sheet').waitFor({ state: 'detached' });
   const saved = app.getByTestId('comic-tonarinoyj-jp-13932016480028985383');
   await saved.waitFor();
+  await app.getByTestId('comic-filter-toggle').click();
+  await app.getByTestId('comic-filter-sheet').waitFor();
   await tags.selectOption('cute');
+  await app.getByTestId('comic-filter-done').click();
+  await app.getByTestId('comic-filter-sheet').waitFor({ state: 'detached' });
   await saved.waitFor({ state: 'detached' });
   step('AI tag suggestions survive restart and only accepted tags become filters');
 } catch (err) {

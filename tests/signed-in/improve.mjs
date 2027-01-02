@@ -1,5 +1,5 @@
 // Error reports, usage counts and problem reports, with a pretend PostHog. Run with `npm run test:signed-in improve`.
-import { showFreeComics } from './freeComics.mjs';
+import { openComicFilters, showFreeComics } from './freeComics.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -70,14 +70,11 @@ const comics = async (tab, restart = false) => {
   if (restart) await tab.goto(`${site}/app/comics`);
   else if (new URL(tab.url()).pathname !== '/app/comics') await tab.getByRole('button', { name: 'My comics', exact: true }).last().click();
   await tab.getByTestId('open-upload-pipeline-btn').waitFor();
-  const filter = tab.getByTestId('comic-filter-toggle');
-  if (await filter.getAttribute('aria-expanded') === 'false') await filter.click();
 };
 const readFreeComic = async (tab) => {
   await comics(tab);
+  await openComicFilters(tab);
   const picker = tab.getByTestId('comic-language-picker');
-  await picker.waitFor({ state: 'attached' });
-  if (!(await picker.isVisible())) await tab.getByTestId('comic-filter-toggle').click();
   if (await picker.locator('option[value="*"]').count()) await picker.selectOption('*');
   await picker.selectOption('ja');
   const slug = 'free-lost-hat-ja';
@@ -139,7 +136,6 @@ async function saysNo() {
   assert.ok(!scripts.some((url) => /improveClient|posthog/.test(url)), 'the code that sends is not even loaded');
   await comics(tab, true);
   await tab.getByTestId('comic-filter-toggle').waitFor();
-  await tab.getByTestId('comic-language').waitFor({ state: 'attached' });
   assert.equal(await question.count(), 0, 'KanaPanel does not ask again');
   await context.close();
   step('without a yes nothing is sent, and No is as easy as Yes');

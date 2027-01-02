@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { BookOpen, MoreHorizontal } from 'lucide-react';
+import { BookOpen, MoreHorizontal, Play } from 'lucide-react';
 import type {
   LanguageIslandItem,
   ScrapeJobStatus,
@@ -11,7 +11,8 @@ import { ALLOWED_GIGAVIEWER_HOSTS } from '../utils/readerState';
 import { sanitizeAttributionUrl } from '../utils/pdfUploadHelper';
 import { canDeleteCommunitySeries } from '../utils/moderationHelper';
 import { comicName, partitionProfileComics, readersLanguageFirst } from '../utils/gallery';
-import { cleanLanguage } from '../utils/languages';
+import { cleanLanguage, JAPANESE, titleLanguage } from '../utils/languages';
+import { COMIC_READING_LEVELS, cleanTags, tagLabel } from '../utils/comicTags';
 import { languageLabel } from '../i18n/languageNames';
 import { AddComicBar } from './AddComicBar';
 import { ComicDetails } from './ComicDetails';
@@ -21,26 +22,26 @@ import { LibrarySeries, useLibrarySeries } from './LibrarySeries';
 import { LibraryEditionHistory, useLibraryEditions, type SetPreferredEdition } from './LibraryEditionHistory';
 import { seriesCover } from '../utils/libraryIdentification';
 import type { EditLibraryComic } from './LibraryIdentification';
-import { Sheet } from './Sheet';
-import { LibraryDiscovery } from './LibraryDiscovery';
 import { GalleryReadingGuide } from './GalleryReadingGuide';
 import { ComicFilter, ComicsPage, FreeComics, useComicFilter } from './ComicFilter';
 import type { AppAppearance } from '../utils/appearanceModel';
-import type { StudyPlan } from '../utils/studyPlan';
 import { plural, t } from '../i18n/messages';
 import { rich } from '../i18n/rich';
 import { Button, Status, IconButton } from '../ui/components';
 
 interface MangaGalleryViewProps {
+  headerActions: HTMLElement | null;
   user: User | null;
   isAdmin: boolean;
   seriesList: SeriesEntry[];
   readerLanguage: string;
   studyLanguage: string;
-  studyLevel: StudyPlan['level'];
   libraryLayout: AppAppearance['libraryLayout'];
   profileId: string;
   activeSeriesSlug: string;
+  activeChapterId?: string;
+  activePanelNumber?: number;
+  activeChapterPanelCount?: number;
   /** Where reading stopped in the active comic, such as "Chapter 1 · Panel 7". */
   activePlace: string | null;
   progressBySeries: Record<string, SeriesProgressRecord>;
@@ -77,16 +78,24 @@ function hasPublisherPage(series: SeriesEntry): boolean {
   }
 }
 
+function readingLevelTag(series: SeriesEntry): string | undefined {
+  const tags = cleanTags(series.tags);
+  return COMIC_READING_LEVELS.find((level) => tags.includes(level));
+}
+
 export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
+  headerActions,
   user,
   isAdmin,
   seriesList,
   readerLanguage,
   studyLanguage,
-  studyLevel,
   libraryLayout,
   profileId,
   activeSeriesSlug,
+  activeChapterId,
+  activePanelNumber,
+  activeChapterPanelCount,
   activePlace,
   progressBySeries,
   savedItems,
@@ -129,6 +138,33 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
   const chapterCount = (s: SeriesEntry) =>
     Math.max(s.chapter_count || 0, scrapeJobs[s.series_slug]?.discoveredCount || 0);
 
+  const inProgress = (s: SeriesEntry): boolean => {
+    const place = progressBySeries[s.series_slug];
+    return Boolean(place?.lastChapterId && place.panelNumber) || (place?.readChapters.length ?? 0) > 0;
+  };
+
+  const progressPercent = (s: SeriesEntry): number | null => {
+    const count = chapterCount(s);
+    const place = progressBySeries[s.series_slug];
+    if (!place || count <= 0) return null;
+    const readSet = new Set(place.readChapters);
+    let currentFraction = 0;
+    if (
+      s.series_slug === activeSeriesSlug &&
+      activeChapterId &&
+      !readSet.has(activeChapterId) &&
+      activeChapterPanelCount &&
+      activeChapterPanelCount > 0 &&
+      activePanelNumber &&
+      activePanelNumber > 0
+    ) {
+      currentFraction = Math.min(1, activePanelNumber / activeChapterPanelCount);
+    }
+    const done = readSet.size + currentFraction;
+    if (done <= 0) return null;
+    return Math.max(0, Math.min(100, Math.round((done / count) * 100)));
+  };
+
   const status = (s: SeriesEntry): string => {
     const job = scrapeJobs[s.series_slug];
     if (job?.status === 'running') return t('Looking for chapters. Found: {count}', { count: job.discoveredCount });
@@ -147,8 +183,8 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     const src = seriesCover(s) || scrapeJobs[s.series_slug]?.coverImageUrl;
     return (
       <span
-        className={`block overflow-hidden shrink-0 ${className}`}
-        style={{ backgroundColor: 'var(--reader-panel-bg)' }}
+        className={`block overflow-hidden shrink-0 border ${className}`}
+        style={{ backgroundColor: 'var(--reader-panel-bg)', borderColor: 'var(--reader-border)' }}
       >
         {src ? (
           <ComicImage src={src} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-contain" />
@@ -161,17 +197,22 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     );
   };
 
-  const moreButton = (s: SeriesEntry) => (
-    <IconButton variant="unstyled"
+  const moreButton = (s: SeriesEntry, className = '') => (
+    <IconButton
+      variant="unstyled"
       type="button"
       data-testid={`comic-more-${s.series_slug}`}
       aria-label={t('More about {englishTitle}', { englishTitle: comicName(s.english_title) })}
       aria-haspopup="dialog"
-      onClick={() => setDetailsSlug(s.series_slug)}
-      className="min-h-[48px] min-w-[48px] rounded-xl flex items-center justify-center shrink-0"
-      style={{ color: 'var(--reader-text)' }}
+      onPress={() => setDetailsSlug(s.series_slug)}
+      className={`min-h-[48px] min-w-[48px] rounded-xl border flex items-center justify-center shrink-0 cursor-pointer ${className}`}
+      style={{
+        color: 'var(--reader-text)',
+        borderColor: 'var(--reader-border)',
+        backgroundColor: 'var(--reader-surface-elevated)',
+      }}
     >
-      <MoreHorizontal className="w-6 h-6" aria-hidden="true" />
+      <MoreHorizontal className="size-[20px]" aria-hidden="true" />
     </IconButton>
   );
 
@@ -186,42 +227,102 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     return seriesList.filter((comic) => !editions.archived.has(comic.series_slug) && (comic.is_gallery || visible.has(comic)));
   }, [editions.archived, profileId, seriesList]);
 
-  const showList = libraryLayout === 'list';
+  const libraryCount = useMemo(() => {
+    const { mine, shared } = partitionProfileComics(seriesList, profileId);
+    return mine.filter((comic) => !editions.archived.has(comic.series_slug)).length + shared.length;
+  }, [editions.archived, profileId, seriesList]);
+
+  const isList = libraryLayout === 'list';
+  const isAuto = libraryLayout === 'auto';
+
+  const gridClass = isList
+    ? 'grid-cols-1'
+    : isAuto
+      ? 'grid-cols-1 sm:grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--ui-gallery-column),13.5rem)),1fr))]'
+      : 'grid-cols-[repeat(auto-fill,minmax(min(100%,max(var(--ui-gallery-column),13.5rem)),1fr))]';
+
+  const cardClass = isList
+    ? 'flex-wrap items-center gap-3 p-[var(--ui-card-padding)]'
+    : isAuto
+      ? 'flex-wrap items-center gap-3 p-[var(--ui-card-padding)] sm:flex-col sm:flex-nowrap sm:items-stretch sm:gap-0 sm:p-0'
+      : 'flex-col items-stretch';
+
   const grid = (list: SeriesEntry[]) => (
-    <ul data-layout={showList ? 'list' : 'grid'} className={`grid gap-[var(--ui-card-gap)] ${showList ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-column)),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(min(100%,var(--ui-gallery-wide-column)),1fr))]'}`}>
-      {list.map((s) => (
-        <li
-          key={s.series_slug}
-          data-testid={`gallery-card-${s.series_slug}`}
-          className={`rounded-2xl border overflow-hidden flex ${showList ? 'flex-wrap items-center' : 'flex-col'}`}
-          style={{ borderColor: 'var(--reader-border)', backgroundColor: 'var(--reader-surface)' }}
-        >
-          <Button variant="unstyled" type="button" aria-haspopup={s.is_gallery ? 'dialog' : undefined} onClick={() => openComic(s)} className={`flex-1 min-w-0 flex text-start ${showList ? 'items-center p-[var(--ui-card-padding)]' : 'flex-col'}`}>
-            {cover(s, showList ? 'w-[var(--ui-cover-width)] h-[var(--ui-cover-height)] shrink-0' : 'w-full aspect-[4/5]')}
-            <span className="block w-full min-w-0">
-            <span className="block px-[var(--ui-card-padding)] pt-[var(--ui-card-padding)] text-base font-bold leading-snug line-clamp-3 break-words">
-              {comicName(s.english_title)}
-            </span>
-            {(s.original_author || s.source_publisher) && (
-              <span className="block px-3 pt-1 text-sm line-clamp-2" style={{ color: 'var(--reader-text-muted)' }}>
-                {s.original_author || s.source_publisher}
-              </span>
+    <ul data-layout={isList ? 'list' : 'grid'} className={`grid gap-[var(--ui-card-gap)] ${gridClass}`}>
+      {list.map((s) => {
+        const title = comicName(s.english_title);
+        const lang = cleanLanguage(s.language);
+        const level = readingLevelTag(s);
+        const resumed = inProgress(s);
+        const author = s.original_author || s.source_publisher;
+        return (
+          <li
+            key={s.series_slug}
+            data-testid={`gallery-card-${s.series_slug}`}
+            className={`gallery-card rounded-2xl border overflow-hidden flex ${cardClass}`}
+          >
+            {cover(
+              s,
+              isList
+                ? 'w-[var(--ui-cover-width)] h-[var(--ui-cover-height)] rounded-xl'
+                : isAuto
+                  ? 'w-[var(--ui-cover-width)] h-[var(--ui-cover-height)] rounded-xl sm:w-full sm:h-auto sm:aspect-[4/5] sm:rounded-none sm:border-0 sm:border-b'
+                  : 'w-full aspect-[4/5] border-0 border-b'
             )}
-            {cleanLanguage(s.language) && (
-              <span className="block px-3 pt-1 text-sm break-words" style={{ color: 'var(--reader-text-muted)' }}>
-                {languageLabel(s.language!)}
+            <div
+              className={`min-w-0 flex flex-col gap-1.5 ${
+                isList
+                  ? 'min-w-[min(100%,9rem)] flex-1'
+                  : isAuto
+                    ? 'min-w-[min(100%,9rem)] flex-1 sm:px-[var(--ui-card-padding)] sm:pt-[var(--ui-card-padding)] sm:pb-2'
+                    : 'flex-1 px-[var(--ui-card-padding)] pt-[var(--ui-card-padding)] pb-2'
+              }`}
+            >
+              <span className="block text-base font-bold leading-snug line-clamp-3 break-words">
+                {title}
               </span>
-            )}
-            </span>
-          </Button>
-          <div className={`ps-3 pe-1 pb-1 flex items-center gap-1 ${showList ? 'shrink-0' : 'justify-between'}`}>
-            <Status as="span" className="min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
-              {status(s)}
-            </Status>
-            {moreButton(s)}
-          </div>
-        </li>
-      ))}
+              {author && (
+                <span className="block text-sm line-clamp-2" style={{ color: 'var(--reader-text-muted)' }}>
+                  {author}
+                </span>
+              )}
+              <Status as="span" className="block min-w-0 text-sm tabular-nums break-words" style={{ color: 'var(--reader-text-muted)' }}>
+                {status(s)}
+              </Status>
+              {(lang || level) && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {lang && <span className="gallery-pill wrap-anywhere">{languageLabel(s.language!)}</span>}
+                  {level && <span className="gallery-pill wrap-anywhere">{tagLabel(level)}</span>}
+                </div>
+              )}
+            </div>
+            <div
+              className={`flex items-center gap-2 ${
+                isList
+                  ? 'shrink-0 ms-auto'
+                  : isAuto
+                    ? 'shrink-0 ms-auto sm:ms-0 sm:px-[var(--ui-card-padding)] sm:pb-[var(--ui-card-padding)] sm:pt-1'
+                    : 'px-[var(--ui-card-padding)] pb-[var(--ui-card-padding)] pt-1'
+              }`}
+            >
+              <Button
+                variant="primary"
+                type="button"
+                aria-haspopup={s.is_gallery ? 'dialog' : undefined}
+                onPress={() => openComic(s)}
+                className={`gallery-card-open min-h-[48px] text-sm sm:text-base ${
+                  isList ? 'px-4' : isAuto ? 'px-4 sm:flex-1 sm:px-3' : 'flex-1 px-3'
+                }`}
+              >
+                <Play className="size-4 fill-current shrink-0 rtl:rotate-180" aria-hidden="true" />
+                <span>{resumed ? t('Continue') : t('Read')}</span>
+                <span className="sr-only"> {title}</span>
+              </Button>
+              {moreButton(s)}
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 
@@ -229,70 +330,135 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
     <Button
       type="button"
       disabled={loading}
-      onClick={onClick}
+      onPress={onClick}
       data-testid={testId}
-      className="w-full sm:w-auto"
+      className="w-full sm:w-auto border-[var(--reader-border)]!"
     >
       {loading ? t('Loading...') : label}
     </Button>
   );
 
+  const currentTitle = current ? comicName(current.english_title) : '';
+  const currentLang = current ? cleanLanguage(current.language) : undefined;
+  const currentLevel = current ? readingLevelTag(current) : undefined;
+  const currentProgress = current ? progressPercent(current) : null;
+  const currentStatusText = current
+    ? scrapeJobs[current.series_slug]?.status === 'running'
+      ? status(current)
+      : activePlace ?? status(current)
+    : '';
+  const showHeaderActions = others.length > 0 || hasMoreCloudSeries;
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-8 space-y-6">
-      <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('My comics')}</h1>
-
-      <div className={current ? 'grid gap-6 lg:grid-cols-2' : undefined}>
-      {current && (
-        <section
-          aria-label={t('Continue reading')}
-          data-testid="continue-reading"
-          className="rounded-2xl border-2 p-3 sm:p-4 flex items-stretch gap-4"
-          style={{ borderColor: 'var(--reader-accent)', backgroundColor: 'var(--reader-surface)' }}
-        >
-          {cover(current, 'w-24 sm:w-36 aspect-[4/5] rounded-xl self-start')}
-          <div className="min-w-0 flex-1 flex flex-col justify-between gap-3">
-            <div className="flex items-start justify-between gap-1">
-              <div className="min-w-0">
-                <h2 className="text-xl sm:text-2xl font-bold leading-snug line-clamp-3 break-words">{comicName(current.english_title)}</h2>
-                <p className="text-base tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
-                  {scrapeJobs[current.series_slug]?.status === 'running' ? status(current) : activePlace ?? status(current)}
-                </p>
-              </div>
-              {moreButton(current)}
-            </div>
-            <Button
-              type="button"
-              data-testid="continue-reading-btn"
-              onPress={() => onSelectSeries(current.series_slug)}
-              variant="primary" className="w-full sm:w-auto sm:self-start min-h-[52px] px-8 text-lg"
-            >
-              {activePlace ? t('Continue') : t('Read')}
-            </Button>
-          </div>
-        </section>
-      )}
-
-      {!filter.active && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 sm:py-7 space-y-4 sm:space-y-6">
+      <div className="space-y-0.5">
+        <h1 className="text-2xl sm:text-3xl font-bold ltr:tracking-tight">{t('My comics')}</h1>
+        {(libraryCount > 0 || savedItems.length > 0) && (
+          <p className="text-sm tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+            {[
+              libraryCount > 0 ? plural(libraryCount, '{count} comic', '{count} comics') : '',
+              savedItems.length > 0 ? t('Language Island ({count})', { count: savedItems.length }) : '',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
       </div>
 
-      <ComicFilter filter={filter} extraFilters={<LibraryDiscovery
-        library={availableComics}
-        profileId={profileId}
-        progress={progressBySeries}
-        savedItems={savedItems}
-        preferredLanguages={filter.discoveryLanguages}
-        studyLevel={studyLevel}
-        readerLanguage={readerLanguage}
-        onSelect={openComic}
-      />} />
+      {(current || !filter.active) && (
+        <div className={current && !filter.active ? 'grid grid-cols-1 gap-4 lg:gap-5 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] items-stretch' : undefined}>
+          {current && (
+            <section
+              aria-label={t('Continue reading')}
+              data-testid="continue-reading"
+              className="gallery-hero-card min-w-0 rounded-2xl border p-3.5 sm:p-5 flex flex-wrap items-start gap-3.5 sm:gap-5"
+            >
+              {cover(current, 'w-[96px] sm:w-[136px] aspect-[4/5] rounded-xl')}
+              <div className="min-w-[min(100%,11rem)] max-w-full flex-1 flex flex-col justify-between gap-2.5 sm:gap-3">
+                <div className="space-y-1.5 min-w-0">
+                  <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--reader-text-muted)' }}>
+                    {t('Continue reading')}
+                  </p>
+                  <h2 className="text-xl sm:text-2xl font-bold leading-snug line-clamp-2 break-words">
+                    {currentTitle}
+                  </h2>
+                  {current.series_title && current.series_title !== currentTitle && (
+                    <p className="text-sm line-clamp-1 break-words" style={{ color: 'var(--reader-text-muted)' }}>
+                      <bdi lang={titleLanguage(current.series_title, current.language ?? JAPANESE)}>
+                        {current.series_title}
+                      </bdi>
+                    </p>
+                  )}
+                  <p className="text-sm sm:text-base tabular-nums" style={{ color: 'var(--reader-text-muted)' }}>
+                    {currentStatusText}
+                  </p>
+                  {currentProgress !== null && (
+                    <div className="flex items-center gap-2.5 pt-0.5">
+                      <div
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={currentProgress}
+                        aria-label={t('Continue reading')}
+                        className="h-2 flex-1 rounded-full overflow-hidden"
+                        style={{ backgroundColor: 'var(--reader-surface-elevated)' }}
+                      >
+                        <div
+                          className="h-full rounded-full"
+                          style={{
+                            width: `${currentProgress}%`,
+                            backgroundColor: 'var(--reader-accent)',
+                          }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold tabular-nums shrink-0">{currentProgress}%</span>
+                    </div>
+                  )}
+                  {(currentLang || currentLevel) && (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                      {currentLang && <span className="gallery-pill wrap-anywhere">{languageLabel(current.language!)}</span>}
+                      {currentLevel && <span className="gallery-pill wrap-anywhere">{tagLabel(currentLevel)}</span>}
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <Button
+                    type="button"
+                    data-testid="continue-reading-btn"
+                    onPress={() => onSelectSeries(current.series_slug)}
+                    variant="primary"
+                    className="flex-1 sm:flex-initial min-h-[48px] px-5 sm:px-6 text-base"
+                  >
+                    <BookOpen className="size-[20px] shrink-0" aria-hidden="true" />
+                    <span>{activePlace ? t('Continue reading') : t('Read')}</span>
+                  </Button>
+                  {moreButton(current)}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {!filter.active && <AddComicBar onReadFromLink={onReadFromLink} onOpenUploadModal={onOpenUploadModal} />}
+        </div>
+      )}
+
+      <ComicFilter filter={filter} headerActions={headerActions} />
+
       {!filter.freeOnly && (
         <>
-          <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
+          <div className="flex flex-wrap items-center justify-end gap-2 empty:hidden">
+            <LibraryActions comics={mine} onSave={onEditSeries} onRetag={onRetag} />
+          </div>
           <LibrarySeries groups={groups} onOpen={onSelectSeries} render={grid} />
-          <LibraryEditionHistory groups={editions.groups} compatible={mine.filter((comic) => comic.can_restore_pages)}
-            onOpen={onSelectSeries} onSetPreferredEdition={onSetPreferredEdition} onRestoreEarlierPages={onRestoreEarlierPages} />
+          <LibraryEditionHistory
+            groups={editions.groups}
+            compatible={mine.filter((comic) => comic.can_restore_pages)}
+            onOpen={onSelectSeries}
+            onSetPreferredEdition={onSetPreferredEdition}
+            onRestoreEarlierPages={onRestoreEarlierPages}
+          />
 
-          {(others.length > 0 || hasMoreCloudSeries) && (
+          {showHeaderActions && (
             <section aria-labelledby="my-comics-heading" className="space-y-3">
               <h2 id="my-comics-heading" className="text-lg font-bold">
                 {filter.active ? t('Found in my comics') : current ? t('My other comics') : t('All my comics')}
@@ -323,7 +489,11 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
 
       {filter.freeOnly && <FreeComics key={`free:${pageKey}`} comics={free}>{grid}</FreeComics>}
 
-      <p data-testid="gallery-legal-notice" className="text-sm leading-relaxed" style={{ color: 'var(--reader-text-muted)' }}>
+      <p
+        data-testid="gallery-legal-notice"
+        className="pt-4 border-t text-sm leading-relaxed"
+        style={{ borderColor: 'var(--reader-border)', color: 'var(--reader-text-muted)' }}
+      >
         {rich('Comics belong to their authors and publishers. Open <strong>More</strong> (…) on a comic for its author and a link to the original page.', {
           strong: (inner) => <strong>{inner}</strong>,
         })}
@@ -363,9 +533,16 @@ export const MangaGalleryView: React.FC<MangaGalleryViewProps> = ({
       )}
 
       {guided && (
-        <GalleryReadingGuide key={guided.series_slug} comic={guided} readerLanguage={readerLanguage}
+        <GalleryReadingGuide
+          key={guided.series_slug}
+          comic={guided}
+          readerLanguage={readerLanguage}
           onClose={() => setGuideSlug(null)}
-          onRead={() => { setGuideSlug(null); onSelectSeries(guided.series_slug); }} />
+          onRead={() => {
+            setGuideSlug(null);
+            onSelectSeries(guided.series_slug);
+          }}
+        />
       )}
     </div>
   );
