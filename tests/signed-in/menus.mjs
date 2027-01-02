@@ -148,11 +148,12 @@ async function walk(language) {
     delete unboxed.bbox;
     delete unboxed.page_bbox;
     await tab.route(`**${path}`, (route) => route.fulfill({ json: localChapter }));
+    await showFreeComics(tab);
     await openComicFilters(tab);
     await look('comic-filters');
     await tab.getByTestId('comic-language-picker').selectOption('*');
     await tab.getByTestId('comic-language-picker').selectOption(language);
-    await showFreeComics(tab);
+    await closeComicFilters(tab);
     await tab.getByTestId(`gallery-card-free-hungry-cat-${language}`).getByRole('button').first().click();
     await tab.getByTestId(`gallery-guide-free-hungry-cat-${language}`).waitFor();
     await tab.getByTestId('gallery-guide-read').waitFor();
