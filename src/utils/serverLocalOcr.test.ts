@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { localLinesToDialogues, ServerLocalOcr, type ServerLocalLine } from '../server/localOcr';
+import { localLinesToDialogues, localPageReading, localReadingDirection, localReadingNeedsAi, ServerLocalOcr, type ServerLocalLine } from '../server/localOcr';
 
 const line = (text: string, bbox: ServerLocalLine['bbox'], confidence = 80): ServerLocalLine =>
   ({ text, bbox, confidence });
@@ -42,4 +42,26 @@ test('local lines keep caller order for ties and return no dialogues for an empt
   ];
   assert.deepEqual(localLinesToDialogues(samePosition, 'th', 'horizontal').map((entry) => entry.original_jp), ['first', 'second']);
   assert.deepEqual(localLinesToDialogues([], 'th', 'horizontal'), []);
+});
+
+test('a page needs AI when local OCR is missing, empty or below the confidence floor', () => {
+  assert.equal(localReadingNeedsAi(undefined), true);
+  assert.equal(localReadingNeedsAi([]), true);
+  assert.equal(localReadingNeedsAi([line('cat', [100, 100, 200, 200], 64)]), true);
+  assert.equal(localReadingNeedsAi([line('cat', [100, 100, 200, 200], 65)]), false);
+  assert.equal(localReadingNeedsAi([line('cat', [100, 100, 200, 200], 95), line('dog', [300, 100, 400, 400], 64)]), true);
+  assert.equal(localReadingNeedsAi([line('cat', [100, 100, 200, 200], 80)], 60), false);
+});
+
+test('a confident local reading becomes a page reading with matching direction and no AI panel boxes', () => {
+  const lines = [line('猫', [100, 600, 300, 800], 90), line('犬', [400, 600, 600, 800], 90)];
+  assert.equal(localReadingDirection('ja', 'vertical'), 'rtl');
+  assert.equal(localReadingDirection('ja', 'horizontal'), 'ltr');
+  assert.equal(localReadingDirection('ar', 'horizontal'), 'rtl');
+  assert.equal(localReadingDirection('th', 'horizontal'), 'ltr');
+  const reading = localPageReading(lines, 'ja', 'vertical');
+  assert.deepEqual(reading.panelBoxes, []);
+  assert.equal(reading.direction, 'rtl');
+  assert.deepEqual(reading.dialogues.map((dialogue) => dialogue.original_jp), ['猫', '犬']);
+  assert.equal(reading.dialogues.every((dialogue) => dialogue.vertical === true), true);
 });

@@ -3,6 +3,8 @@ import path from 'node:path';
 import { createWorker } from 'tesseract.js';
 import sharp from 'sharp';
 import { ocrModelForLanguage } from '../utils/localOcrLanguages';
+import { textDirection } from '../utils/languages';
+import type { PageReading } from '../utils/pageReading';
 import type { DialogueEntry, NormalizedBox2D } from '../types/reader';
 
 export interface ServerLocalLine {
@@ -31,8 +33,8 @@ export class ServerLocalOcr {
     return this.worker;
   }
 
-  async recognize(pages: Array<{ key: string; buffer: Buffer }>): Promise<Map<string, ServerLocalLine[]>> {
-    const output = new Map<string, ServerLocalLine[]>();
+  async recognize<K>(pages: Array<{ key: K; buffer: Buffer }>): Promise<Map<K, ServerLocalLine[]>> {
+    const output = new Map<K, ServerLocalLine[]>();
     if (pages.length === 0) return output;
     const worker = await this.start();
     for (const page of pages) {
@@ -75,6 +77,9 @@ export class ServerLocalOcr {
   }
 }
 
+/** Pages with no local text or any line below this confidence need cloud OCR. */
+export const LOCAL_OCR_AI_CONFIDENCE = 65;
+
 export type ServerOcrDirection = 'horizontal' | 'vertical' | 'rtl';
 
 export function localLinesToDialogues(
@@ -95,4 +100,22 @@ export function localLinesToDialogues(
     bbox: line.bbox,
     ...(direction === 'vertical' ? { vertical: true } : {}),
   }));
+}
+
+/** Server-side local OCR follows the same Japanese/vertical and RTL reading conventions as the app. */
+export function localReadingDirection(language: string, direction: ServerOcrDirection): PageReading['direction'] {
+  return direction === 'rtl' || direction === 'vertical' || textDirection(language) === 'rtl' ? 'rtl' : 'ltr';
+}
+
+/** A confident local page can be saved without calling AI; empty or uncertain pages cannot. */
+export function localReadingNeedsAi(lines: ServerLocalLine[] | undefined, threshold = LOCAL_OCR_AI_CONFIDENCE): boolean {
+  return !lines || lines.length === 0 || lines.some((line) => line.confidence < threshold);
+}
+
+export function localPageReading(lines: ServerLocalLine[], language: string, direction: ServerOcrDirection): PageReading {
+  return {
+    panelBoxes: [],
+    dialogues: localLinesToDialogues(lines, language, direction),
+    direction: localReadingDirection(language, direction),
+  };
 }
