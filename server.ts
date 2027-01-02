@@ -2208,6 +2208,9 @@ async function startServer() {
 
   // Only signed-in routes use this parser. A chapter with many panels and lines can be large.
   const readAppJson = express.json({ limit: Infinity });
+  // Reprocess control payloads are small; local OCR panels are capped by the processed-archive limit.
+  const readReprocessJson = express.json({ limit: '32kb' });
+  const readReprocessLocalJson = express.json({ limit: '20mb' });
 
   // How far a conversion has got, and its answer for an hour after it ends. Cloudflare ends a request
   // after 100 seconds, which is less than a long chapter takes, and the server cannot tell whether an
@@ -5214,7 +5217,7 @@ async function startServer() {
     res.json(uploadReprocessJobs.get(`${user.uid}:${slug}`) ?? { seriesSlug: slug, status: 'idle', totalChapters: 0, completedChapters: 0 });
   });
 
-  app.post('/api/series/reprocess-upload', readAppJson, async (req, res) => {
+  app.post('/api/series/reprocess-upload', readReprocessJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to process this comic.');
     if (!user) return;
@@ -5495,7 +5498,7 @@ async function startServer() {
   });
 
   // Save local OCR panels for an uploaded comic without calling AI.
-  app.post('/api/series/reprocess-upload-local', readAppJson, async (req, res) => {
+  app.post('/api/series/reprocess-upload-local', readReprocessLocalJson, async (req, res) => {
     if (rejectIfPlayStoreMode(res)) return;
     const user = await requireVerifiedUser(req, res, 'Sign in with Google to process this comic.');
     if (!user) return;

@@ -7,7 +7,7 @@ export async function writeFileAtomic(filename: string, data: string | Uint8Arra
   const directory = path.dirname(filename);
   const temporary = path.join(directory, `.${path.basename(filename)}.${process.pid}.${crypto.randomUUID()}.tmp`);
   try {
-    await fs.writeFile(temporary, data, typeof data === 'string' ? 'utf-8' : undefined);
+    await fs.writeFile(temporary, data, { ...(typeof data === 'string' ? { encoding: 'utf-8' as const } : {}), flag: 'wx' });
     await fs.rename(temporary, filename);
   } catch (error) {
     await fs.rm(temporary, { force: true }).catch(() => {});
