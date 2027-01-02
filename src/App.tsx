@@ -3898,8 +3898,11 @@ export default function App() {
     }
   }, []);
 
-  const clearConversionFailure = useCallback((key: string) => {
-    setActionNotice((current) => current?.failedConversion === key ? null : current);
+  const clearConversionFailure = useCallback((key: string, chapterSplitScope?: string) => {
+    setActionNotice((current) => {
+      const failed = current?.failedConversion;
+      return failed === key || (chapterSplitScope && failed?.startsWith(`${chapterSplitScope}:`)) ? null : current;
+    });
   }, []);
 
   const announceConversionFailure = useCallback(async (
@@ -4042,13 +4045,14 @@ export default function App() {
     const isOpen = () => openChapterRef.current === `${slug}::${chapterData.chapter_id}`;
     const isCurrentProfile = () => auth.currentUser?.uid === user?.uid && hydratedProfileIdRef.current === activeProfileId;
     const selected = retry === 'page' && panelIndex !== undefined ? chapterData.panels[panelIndex] : undefined;
-    const conversionKey = JSON.stringify([activeProfileId, slug, chapterData.chapter_id, 'split', retry, selected?.page_number ?? selected?.panel_id]);
+    const chapterSplitScope = JSON.stringify([activeProfileId, slug, chapterData.chapter_id, 'split']);
+    const conversionKey = `${chapterSplitScope}:${retry ?? 'initial'}:${selected?.page_number ?? selected?.panel_id ?? ''}`;
     const reportFailure = (message: string, options?: { requiresAuth?: boolean; partial?: boolean }) => {
       if (!auto) void announceConversionFailure(conversionKey, message, isCurrentProfile, options);
       else if (isOpen() && isCurrentProfile()) setSplitError(message);
     };
     const savedDataUrl = allChapterSummaries.find((c) => c.chapter_id === chapterData.chapter_id)?.data_url ?? '';
-    if (!auto) clearConversionFailure(conversionKey);
+    if (!auto) clearConversionFailure(conversionKey, retry === 'chapter' ? chapterSplitScope : undefined);
     setConversionProgress(NO_PROGRESS);
     setSplittingPanels(true);
     setSplitError(null);
@@ -5900,7 +5904,9 @@ export default function App() {
             <div
               data-testid="action-notice-banner"
               className={`fixed z-[60] inset-x-2 [body:has([role=dialog])_&]:end-[76px] [body:has([role=dialog])_&]:top-2 rounded-2xl border-2 p-3 shadow-lg sm:max-w-xl sm:mx-auto ${
-                labCoversScreen ? 'top-2' : 'top-16'
+                labCoversScreen ? 'top-2' : notice.failedConversion
+                  ? 'bottom-[calc(max(var(--tab-bar-height,0px),env(safe-area-inset-bottom,0px))+0.5rem)] [body:has([role=dialog])_&]:bottom-auto'
+                  : 'top-16'
               } ${passiveOfflineNotice ? '[body:has([aria-modal=true])_&]:hidden' : ''}`}
               style={{
                 backgroundColor: 'var(--reader-surface)',
