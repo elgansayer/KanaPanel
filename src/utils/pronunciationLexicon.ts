@@ -1,20 +1,6 @@
 import { katakanaToHiragana } from './japaneseLanguage';
 import type { PronunciationComparison, PronunciationGuideData, PronunciationPattern } from './pronunciation';
 
-export const KANJIUM_SOURCE = {
-  name: 'Uros O. (Kanjium)',
-  href: 'https://github.com/mifunetoshiro/kanjium/tree/9ebca4589565c696e7c39e089e2e928ad65f678c',
-  license: 'CC BY-SA 4.0',
-  licenseUrl: '/licenses/kanjium-LICENSE.txt',
-};
-
-export const CMUDICT_SOURCE = {
-  name: 'Carnegie Mellon University (CMUdict)',
-  href: 'https://github.com/cmusphinx/cmudict/tree/74790861f652b15e4ac49015a90074ad62a27690',
-  license: 'CMUdict license',
-  licenseUrl: '/licenses/cmudict-LICENSE.txt',
-};
-
 type PitchEntry = { text: string; reading: string; accents: Set<number> };
 type JapaneseLexicon = {
   byText: Map<string, PitchEntry[]>;
@@ -112,7 +98,7 @@ export function japanesePitch(lexicon: JapaneseLexicon, spelling: string, knownR
     if (comparisons.length === 3) break;
   }
   return {
-    kind: 'pitch', locale: 'ja-JP', source: KANJIUM_SOURCE,
+    kind: 'pitch', locale: 'ja-JP',
     patterns: [...selected.accents].map(accent => pitchPattern(selected, accent)),
     comparisons,
   };
@@ -161,7 +147,7 @@ export function englishStress(lexicon: EnglishLexicon, text: string): Pronunciat
       patterns.push({ units });
     }
   }
-  return patterns.length ? { kind: 'stress', locale: 'en-US', source: CMUDICT_SOURCE, patterns } : undefined;
+  return patterns.length ? { kind: 'stress', locale: 'en-US', patterns } : undefined;
 }
 
 let japanese: JapaneseLexicon | undefined;

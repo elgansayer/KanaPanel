@@ -2,6 +2,7 @@ import React, { useEffect, useId, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   AlertTriangle,
+  BookOpen,
   FileText,
   LogIn,
   Shield,
@@ -16,6 +17,7 @@ import type { MonthlyPlanInfo } from '../types/reader';
 import { resolveApiUrl } from '../utils/profileStorage';
 import { ConfirmButton } from './ConfirmButton';
 import { MonthlyPlan } from './MonthlyPlan';
+import { PronunciationAcknowledgements } from './PronunciationAcknowledgements';
 import { Sheet } from './Sheet';
 import { EnglishText } from '../i18n/EnglishText';
 import { t } from '../i18n/messages';
@@ -23,7 +25,7 @@ import { rich } from '../i18n/rich';
 import { CAN_REPORT } from '../utils/improve';
 import { Button, Tab, TabList, TextField } from '../ui/components';
 
-export type AccountLegalTab = 'account' | 'privacy' | 'terms';
+export type AccountLegalTab = 'account' | 'privacy' | 'terms' | 'acknowledgements';
 
 interface AccountLegalModalProps {
   initialTab?: AccountLegalTab;
@@ -124,6 +126,7 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               { id: 'account', label: t('Profile'), icon: UserCircle2 },
               { id: 'privacy', label: t('Privacy'), icon: Shield },
               { id: 'terms', label: t('Terms'), icon: FileText },
+              { id: 'acknowledgements', label: t('Acknowledgements'), icon: BookOpen },
             ] as const
           ).map((tab) => {
             const Icon = tab.icon;
@@ -304,6 +307,8 @@ export const AccountLegalModal: React.FC<AccountLegalModalProps> = ({
               )}
             </div>
           )}
+
+          {activeTab === 'acknowledgements' && <PronunciationAcknowledgements />}
 
           {STORE_BUILD && activeTab === 'privacy' && <StorePrivacyText />}
           {STORE_BUILD && activeTab === 'terms' && <StoreTermsText />}

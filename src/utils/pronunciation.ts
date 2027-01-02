@@ -48,7 +48,6 @@ export interface PronunciationGuideData {
   patterns: PronunciationPattern[];
   comparisons?: PronunciationComparison[];
   locale?: string;
-  source?: { name: string; href: string; license: string; licenseUrl: string };
 }
 
 const PITCH_AND_TONE_LANGUAGES = new Set(['ja', 'zh', 'yue', 'th', 'vi']);
